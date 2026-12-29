@@ -3,6 +3,18 @@ import Scanner from 'qr-scanner';
 import { ErrorText, flagText } from '../../components/Status';
 import { scanStudent } from '../../lib/api';
 
+const MAX_SCAN_PX = 800;
+
+/** Read the whole picture. The library's default ignores its outer third,
+ * so a phone held close to the camera would never be read. */
+function wholeFrame({ videoWidth: width, videoHeight: height }) {
+  const scale = Math.min(1, MAX_SCAN_PX / Math.max(width, height));
+  return {
+    x: 0, y: 0, width, height,
+    downScaledWidth: Math.round(width * scale), downScaledHeight: Math.round(height * scale),
+  };
+}
+
 /** Camera view that checks in one student per QR code it reads. */
 export default function QrScanner({ sessionId, onScanned }) {
   const video = useRef(null);
@@ -36,7 +48,7 @@ export default function QrScanner({ sessionId, onScanned }) {
 
     const scanner = new Scanner(video.current, handle, {
       preferredCamera: 'environment',
-      highlightScanRegion: true,
+      calculateScanRegion: wholeFrame,
       maxScansPerSecond: 8,
       returnDetailedScanResult: true,
     });
