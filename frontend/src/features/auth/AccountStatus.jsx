@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { ExternalLink, Hourglass, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../app/AuthProvider';
-import { ErrorText } from '../../components/Status';
+import { Button, ErrorText } from '../../components/Status';
 import { getMe } from '../../lib/api';
 import { useAction } from '../../lib/useAction';
 
@@ -13,27 +13,19 @@ const MESSAGES = {
 /** Shown to signed-in people who do not have access to the app's pages yet. */
 export default function AccountStatus({ user }) {
   const { setUser } = useAuth();
-  const [checked, setChecked] = useState(false);
-  const check = useAction(async () => {
-    setUser(await getMe());
-    setChecked(true);
-  });
-  const [title, text] = MESSAGES[user.role === 'admin' ? 'admin' : user.teacher_status] ?? MESSAGES.pending;
+  const check = useAction(async () => setUser(await getMe()));
+  const isAdmin = user.role === 'admin';
+  const [title, text] = MESSAGES[isAdmin ? 'admin' : user.teacher_status] ?? MESSAGES.pending;
 
   return (
-    <div className="page">
-      <section className="card narrow">
-        <h2>{title}</h2>
-        <p className="muted">{text}</p>
-        <ErrorText>{check.error}</ErrorText>
-        <div className="btn-row">
-          {user.role === 'admin' ? <a className="btn primary" href="/admin/">Open admin site</a> : (
-            <button className="btn primary" type="button" onClick={check.run} disabled={check.busy}>
-              {check.busy ? 'Checking…' : checked ? 'Check again' : 'Check status'}
-            </button>
-          )}
-        </div>
-      </section>
-    </div>
+    <section className="card narrow center">
+      <span className="big-icon"><Hourglass size={28} aria-hidden="true" /></span>
+      <h1>{title}</h1>
+      <p className="muted">{text}</p>
+      <ErrorText>{check.error}</ErrorText>
+      {isAdmin
+        ? <a className="btn primary" href="/admin/"><ExternalLink size={18} aria-hidden="true" />Open admin site</a>
+        : <Button icon={RefreshCw} busy={check.busy} onClick={check.run}>Check status</Button>}
+    </section>
   );
 }

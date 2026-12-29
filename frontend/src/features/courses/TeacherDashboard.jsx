@@ -1,77 +1,75 @@
+import { BookOpen, CalendarClock, CirclePlus, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ErrorText, Loaded } from '../../components/Status';
+import { useAuth } from '../../app/AuthProvider';
+import { Field } from '../../components/Fields';
+import { Card, PageHead, Row } from '../../components/Layouts';
+import { Button, ErrorText, Loaded } from '../../components/Status';
 import { createCourse, listCourses, listSessions } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
 import { useAction } from '../../lib/useAction';
-import { useLoad } from '../../lib/useLoad';
+import { refresh, useLoad } from '../../lib/useLoad';
 
 export default function TeacherDashboard() {
+  const { user } = useAuth();
+  const courses = useLoad(['courses'], listCourses, { saved: true });
+  const sessions = useLoad(['sessions'], listSessions, { saved: true });
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <>
+      <PageHead title={`Hello, ${user.first_name || user.display_name}`} text="Start a session, then scan each student's code as they arrive.">
+        <Link className="btn primary" to="/teacher/session/new"><CirclePlus size={18} aria-hidden="true" />Start session</Link>
+      </PageHead>
+      <div className="columns">
+        <Card
+          title="Your courses" icon={BookOpen}
+          action={<Button kind="quiet" small icon={adding ? X : Plus} onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'New course'}</Button>}
+        >
+          {adding && <CourseForm />}
+          <Loaded result={courses} empty="No courses yet. Choose New course to add one.">
+            <div className="list">
+              {courses.data?.map((course) => (
+                <Row key={course.id} to={`/teacher/course/${course.id}`} title={course.code} detail={course.title}>
+                  <small>{course.student_count} student{course.student_count === 1 ? '' : 's'}</small>
+                </Row>
+              ))}
+            </div>
+          </Loaded>
+        </Card>
+        <Card title="Sessions" icon={CalendarClock}>
+          <Loaded result={sessions} empty="No sessions yet.">
+            <div className="list">
+              {sessions.data?.slice(0, 20).map((session) => (
+                <Row key={session.id} to={`/teacher/session/${session.id}`} title={session.course_code} detail={formatDateTime(session.start_time)}>
+                  <span className={`badge ${session.is_open ? 'present' : ''}`}>{session.is_open ? 'Open' : 'Ended'}</span>
+                </Row>
+              ))}
+            </div>
+          </Loaded>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function CourseForm() {
   const navigate = useNavigate();
-  const courses = useLoad(listCourses, [], { cacheKey: 'courses' });
-  const sessions = useLoad(listSessions, [], { cacheKey: 'sessions' });
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
-
   const create = useAction(async (event) => {
     event.preventDefault();
     const course = await createCourse({ code, title });
+    await refresh('courses'); // the course page reads from this list
     navigate(`/teacher/course/${course.id}`);
   });
 
   return (
-    <div className="page">
-      <div className="hero">
-        <div>
-          <h2>Lecturer dashboard</h2>
-          <p>Start a session, then scan each student&apos;s QR code as they arrive.</p>
-          <div className="btn-row">
-            <Link className="btn primary" to="/teacher/session/new">Start session</Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-2">
-        <section className="card">
-          <h3>Your courses</h3>
-          <Loaded result={courses} empty="No courses yet. Add your first one below.">
-            <div className="list">
-              {courses.data?.map((course) => (
-                <Link className="list-item" key={course.id} to={`/teacher/course/${course.id}`}>
-                  <span><strong>{course.code}</strong><br /><span className="muted">{course.title}</span></span>
-                  <span className="badge primary">{course.student_count} students</span>
-                </Link>
-              ))}
-            </div>
-          </Loaded>
-          <form className="form spaced" onSubmit={create.run}>
-            <h4>Add a course</h4>
-            <label>Course code<input required maxLength={20} placeholder="CPE 102" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-            <label>Course title<input maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            <ErrorText>{create.error}</ErrorText>
-            <button className="btn secondary" type="submit" disabled={create.busy}>Add course</button>
-          </form>
-        </section>
-
-        <section className="card">
-          <h3>Sessions</h3>
-          <Loaded result={sessions} empty="No sessions yet.">
-            <div className="list">
-              {sessions.data?.slice(0, 20).map((session) => (
-                <Link
-                  className="list-item" key={session.id}
-                  to={`/teacher/session/${session.id}/${session.is_open ? 'live' : 'analytics'}`}
-                >
-                  <span>
-                    <strong>{session.course_code}</strong><br />
-                    <span className="muted">{new Date(session.start_time).toLocaleString()}</span>
-                  </span>
-                  <span className={`badge ${session.is_open ? '' : 'primary'}`}>{session.is_open ? 'Open now' : 'Ended'}</span>
-                </Link>
-              ))}
-            </div>
-          </Loaded>
-        </section>
-      </div>
-    </div>
+    <form className="form inset" onSubmit={create.run}>
+      <Field label="Course code" required autoFocus maxLength={20} placeholder="CPE 102" value={code} onChange={(e) => setCode(e.target.value)} />
+      <Field label="Course title" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <ErrorText>{create.error}</ErrorText>
+      <Button type="submit" busy={create.busy}>Add course</Button>
+    </form>
   );
 }

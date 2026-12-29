@@ -1,47 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import * as store from './offlineStore';
 
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 10_000, // moving between pages does not refetch straight away
+      retry: (failures, error) => failures < 2 && error.status >= 500,
+      networkMode: 'always', // let requests fail offline so saved copies show
+    },
+  },
+});
+
+/** Reload everything whose key starts with these parts, e.g. refresh('courses'). */
+export const refresh = (...key) => queryClient.invalidateQueries({ queryKey: key });
+
 /**
- * Load data for a page. With `cacheKey`, the last good copy is shown while
- * offline. With `interval`, it reloads in the background while visible.
+ * Load data for a page. With `saved`, the last copy on this device shows at
+ * once, then updates; it is also what people see offline.
  */
-export function useLoad(loader, deps, { cacheKey, interval } = {}) {
-  const [state, setState] = useState({ data: null, error: '', loading: true, stale: false });
-  const latest = useRef(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const load = useCallback(loader, deps);
-
-  const reload = useCallback(async () => {
-    latest.current += 1;
-    const run = latest.current;
-    try {
-      const data = await load();
-      if (cacheKey) store.set(cacheKey, data);
-      if (run === latest.current) setState({ data, error: '', loading: false, stale: false });
-    } catch (error) {
-      if (run !== latest.current) return;
-      const cached = error.isNetwork && cacheKey ? store.get(cacheKey) : null;
-      setState((previous) => ({
-        data: previous.data ?? cached,
-        error: cached || (previous.data && error.isNetwork) ? '' : error.message,
-        loading: false,
-        stale: Boolean(error.isNetwork && (previous.data ?? cached)),
-      }));
-    }
-  }, [load, cacheKey]);
-
-  useEffect(() => {
-    setState({ data: null, error: '', loading: true, stale: false });
-    reload();
-    const onOnline = () => reload();
-    window.addEventListener('online', onOnline);
-    const timer = interval && setInterval(() => { if (!document.hidden) reload(); }, interval);
-    return () => {
-      latest.current += 1;
-      window.removeEventListener('online', onOnline);
-      clearInterval(timer);
-    };
-  }, [reload, interval]);
-
-  return { ...state, reload };
+export function useLoad(key, loader, { saved = false, interval = false } = {}) {
+  const name = key.join(':');
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const owner = store.getUser()?.id;
+      const data = await loader();
+      // Someone else may have signed in while this was loading.
+      if (saved && store.getUser()?.id === owner) store.set(name, data);
+      return data;
+    },
+    initialData: () => (saved ? store.get(name) ?? undefined : undefined),
+    initialDataUpdatedAt: 0,
+    refetchInterval: interval,
+  });
+  return {
+    data: query.data,
+    loading: query.isPending,
+    error: query.data === undefined || !query.error?.isNetwork ? query.error?.message ?? '' : '',
+    stale: Boolean(query.error?.isNetwork && query.data !== undefined),
+  };
 }

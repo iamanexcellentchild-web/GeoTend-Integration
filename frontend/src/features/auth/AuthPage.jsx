@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
 import { homeFor } from '../../app/RequireAuth';
-import { ErrorText, Notice } from '../../components/Status';
+import { EmailCodeField, Field, PasswordField } from '../../components/Fields';
+import { Button, ErrorText, Notice } from '../../components/Status';
 import { login, register, resendVerification, verifyEmail } from '../../lib/api';
 import { useAction } from '../../lib/useAction';
 
@@ -15,8 +16,7 @@ export default function AuthPage({ type }) {
   const { user, signIn } = useAuth();
   const from = useLocation().state?.from;
   const [form, setForm] = useState(EMPTY);
-  const [verifying, setVerifying] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(''); // set once a code has to be entered
   const field = (name) => ({
     value: form[name],
     onChange: (event) => setForm({ ...form, [name]: event.target.value }),
@@ -26,9 +26,7 @@ export default function AuthPage({ type }) {
   const submit = useAction(async (event) => {
     event.preventDefault();
     if (isRegister) {
-      const result = await register(form);
-      setNotice(result.detail);
-      setVerifying(true);
+      setNotice((await register(form)).detail);
       return;
     }
     try {
@@ -36,7 +34,6 @@ export default function AuthPage({ type }) {
     } catch (error) {
       if (error.data?.code !== 'email_not_verified') throw error;
       setNotice('Your email is not verified yet. Enter the code we sent, or request a new one.');
-      setVerifying(true);
     }
   });
 
@@ -44,71 +41,51 @@ export default function AuthPage({ type }) {
     const ownPage = from?.startsWith(`/${user.role}/`) ? from : homeFor(user);
     return <Navigate to={ownPage} replace />;
   }
-  if (verifying) {
-    return (
-      <VerifyEmail
-        email={form.email} password={form.password} firstNotice={notice}
-        onBack={() => setVerifying(false)}
-      />
-    );
-  }
+  if (notice) return <VerifyEmail form={form} notice={notice} onBack={() => setNotice('')} />;
 
   return (
-    <div className="page">
-      <section className="card narrow">
-        <h2>{isRegister ? 'Create your account' : 'Welcome back'}</h2>
-        <form className="form" onSubmit={submit.run}>
-          {isRegister && (
-            <>
-              <label>First name<input autoComplete="given-name" {...field('first_name')} /></label>
-              <label>Last name<input autoComplete="family-name" {...field('last_name')} /></label>
-              <label>
-                I am a
-                <select {...field('role')}>
-                  <option value="student">Student</option>
-                  <option value="teacher">Lecturer</option>
-                </select>
-              </label>
-              <label>
-                {form.role === 'teacher' ? 'Staff number' : 'Matric number'}
-                <input autoCapitalize="characters" autoComplete="off" {...field('matric_or_staff_id')} />
-              </label>
-            </>
-          )}
-          <label>
-            University email
-            <input type="email" autoComplete="email" placeholder="you@live.unilag.edu.ng" {...field('email')} />
-          </label>
-          <label>
-            Password
-            <input
-              type="password" minLength={isRegister ? 8 : undefined}
-              autoComplete={isRegister ? 'new-password' : 'current-password'} {...field('password')}
+    <section className="card narrow">
+      <h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1>
+      <p className="muted">{isRegister ? 'Use your university email.' : 'Sign in to GeoTend.'}</p>
+      <form className="form" onSubmit={submit.run}>
+        {isRegister && (
+          <>
+            <div className="pair">
+              <Field label="First name" autoComplete="given-name" {...field('first_name')} />
+              <Field label="Last name" autoComplete="family-name" {...field('last_name')} />
+            </div>
+            <label>
+              I am a
+              <select {...field('role')}>
+                <option value="student">Student</option>
+                <option value="teacher">Lecturer</option>
+              </select>
+            </label>
+            <Field
+              label={form.role === 'teacher' ? 'Staff number' : 'Matric number'}
+              hint={form.role === 'teacher' && 'An admin approves lecturer accounts before they can be used.'}
+              autoCapitalize="characters" autoComplete="off" {...field('matric_or_staff_id')}
             />
-          </label>
-          {isRegister && form.role === 'teacher' && (
-            <p className="muted">An admin approves lecturer accounts before they can be used.</p>
-          )}
-          <ErrorText>{submit.error}</ErrorText>
-          <button className="btn primary" type="submit" disabled={submit.busy}>
-            {submit.busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
-          </button>
-        </form>
-        <p className="links">
-          {isRegister
-            ? <Link to="/login">Already have an account? Sign in</Link>
-            : <><Link to="/register">Create an account</Link><Link to="/reset-password">Forgot password?</Link></>}
-        </p>
-      </section>
-    </div>
+          </>
+        )}
+        <Field label="University email" type="email" autoComplete="email" placeholder="you@live.unilag.edu.ng" {...field('email')} />
+        <PasswordField isNew={isRegister} {...field('password')} />
+        <ErrorText>{submit.error}</ErrorText>
+        <Button type="submit" busy={submit.busy}>{isRegister ? 'Create account' : 'Sign in'}</Button>
+      </form>
+      <p className="links">
+        {isRegister
+          ? <Link to="/login">Already have an account? Sign in</Link>
+          : <><Link to="/register">Create an account</Link><Link to="/reset-password">Forgot password?</Link></>}
+      </p>
+    </section>
   );
 }
 
-function VerifyEmail({ email, password, firstNotice, onBack }) {
+function VerifyEmail({ form: { email, password }, notice: firstNotice, onBack }) {
+  const [notice, setNotice] = useState(firstNotice);
   const { signIn } = useAuth();
   const [code, setCode] = useState('');
-  const [notice, setNotice] = useState(firstNotice);
-
   const verify = useAction(async (event) => {
     event.preventDefault();
     signIn(await verifyEmail({ email, password, code }));
@@ -116,28 +93,18 @@ function VerifyEmail({ email, password, firstNotice, onBack }) {
   const resend = useAction(async () => setNotice((await resendVerification(email)).detail));
 
   return (
-    <div className="page">
-      <section className="card narrow">
-        <h2>Verify your email</h2>
-        <Notice>{notice}</Notice>
-        <form className="form" onSubmit={verify.run}>
-          <label>
-            6-digit code
-            <input
-              className="code-input" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6}
-              required autoFocus value={code} onChange={(event) => setCode(event.target.value.trim())}
-            />
-          </label>
-          <ErrorText>{verify.error || resend.error}</ErrorText>
-          <button className="btn primary" type="submit" disabled={verify.busy}>
-            {verify.busy ? 'Checking…' : 'Verify and sign in'}
-          </button>
-          <button className="btn secondary" type="button" onClick={resend.run} disabled={resend.busy}>
-            Send a new code
-          </button>
-          <button className="btn secondary" type="button" onClick={onBack}>Back</button>
-        </form>
-      </section>
-    </div>
+    <section className="card narrow">
+      <h1>Verify your email</h1>
+      <Notice>{notice}</Notice>
+      <form className="form" onSubmit={verify.run}>
+        <EmailCodeField autoFocus value={code} onChange={setCode} />
+        <ErrorText>{verify.error || resend.error}</ErrorText>
+        <Button type="submit" busy={verify.busy}>Verify and sign in</Button>
+        <div className="actions">
+          <Button kind="secondary" busy={resend.busy} onClick={resend.run}>Send a new code</Button>
+          <Button kind="secondary" onClick={onBack}>Back</Button>
+        </div>
+      </form>
+    </section>
   );
 }

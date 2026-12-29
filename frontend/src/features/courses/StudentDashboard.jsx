@@ -1,92 +1,63 @@
+import { BookOpen, QrCode, Radio } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ErrorText, Loaded, Notice, StatusBadge } from '../../components/Status';
-import { enrol, getHistory, listCourses, listSessions } from '../../lib/api';
+import { toast } from 'sonner';
+import { useAuth } from '../../app/AuthProvider';
+import { Card, PageHead, Row } from '../../components/Layouts';
+import { Button, ErrorText, Loaded } from '../../components/Status';
+import { enrol, listCourses, listSessions } from '../../lib/api';
 import { useAction } from '../../lib/useAction';
-import { useLoad } from '../../lib/useLoad';
+import { refresh, useLoad } from '../../lib/useLoad';
 
 export default function StudentDashboard() {
-  const courses = useLoad(listCourses, [], { cacheKey: 'courses' });
-  const sessions = useLoad(listSessions, [], { interval: 30_000 });
-  const history = useLoad(getHistory, [], { cacheKey: 'history' });
+  const { user } = useAuth();
+  const courses = useLoad(['courses'], listCourses, { saved: true });
+  const sessions = useLoad(['sessions'], listSessions, { interval: 30_000 });
   const [code, setCode] = useState('');
-  const [notice, setNotice] = useState('');
 
   const join = useAction(async (event) => {
     event.preventDefault();
-    setNotice('');
     const course = await enrol(code);
     setCode('');
-    setNotice(`You are enrolled in ${course.code}.`);
-    courses.reload();
-    sessions.reload();
+    toast.success(`You are enrolled in ${course.code}`);
+    ['courses', 'sessions', 'announcements', 'history'].forEach((key) => refresh(key));
   });
 
   return (
-    <div className="page">
-      <div className="hero">
-        <div>
-          <h2>Student dashboard</h2>
-          <p>Join an open session with the code your lecturer shares in class.</p>
-          <div className="btn-row">
-            <Link className="btn primary" to="/student/join">Join session</Link>
-            <Link className="btn secondary" to="/student/history">Attendance history</Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-2">
-        <section className="card">
-          <h3>Open sessions</h3>
+    <>
+      <PageHead title={`Hello, ${user.first_name || user.display_name}`} text="Check in with the code your lecturer shows in class.">
+        <Link className="btn primary" to="/student/join"><QrCode size={18} aria-hidden="true" />Check in</Link>
+      </PageHead>
+      <div className="columns">
+        <Card title="Open now" icon={Radio}>
           <Loaded result={sessions} empty="No open sessions right now.">
             <div className="list">
               {sessions.data?.map((session) => (
-                <Link className="list-item" key={session.id} to="/student/join">
-                  <span><strong>{session.course_code}</strong><br /><span className="muted">{session.course_title}</span></span>
-                  <span className="badge">Open now</span>
-                </Link>
+                <Row key={session.id} to="/student/join" title={session.course_code} detail={session.course_title}>
+                  <span className="badge present">Open</span>
+                </Row>
               ))}
             </div>
           </Loaded>
-          <h3 className="spaced">Recent attendance</h3>
-          <Loaded result={history} empty="No attendance recorded yet.">
-            <div className="list">
-              {history.data?.slice(0, 3).map((row) => (
-                <div className="list-item" key={row.session_id}>
-                  <span>{row.course_code} · {new Date(row.start_time).toLocaleDateString()}</span>
-                  <StatusBadge status={row.status} />
-                </div>
-              ))}
-            </div>
-          </Loaded>
-        </section>
-
-        <section className="card">
-          <h3>Your courses</h3>
-          <Loaded result={courses} empty="Ask your lecturer for the enrolment code, then add the course below.">
+        </Card>
+        <Card title="Your courses" icon={BookOpen}>
+          <Loaded result={courses} empty="Add your first course with the enrolment code from your lecturer.">
             <div className="list">
               {courses.data?.map((course) => (
-                <Link className="list-item" key={course.id} to={`/student/course/${course.id}`}>
-                  <span><strong>{course.code}</strong><br /><span className="muted">{course.title}</span></span>
-                  <span className="muted">{course.lecturer_name}</span>
-                </Link>
+                <Row key={course.id} to={`/student/course/${course.id}`} title={course.code} detail={[course.title, course.lecturer_name].filter(Boolean).join(' · ')} />
               ))}
             </div>
           </Loaded>
-          <form className="form spaced" onSubmit={join.run}>
-            <label>
-              Enrolment code
-              <input
-                required maxLength={12} autoCapitalize="characters" autoComplete="off"
-                value={code} onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <ErrorText>{join.error}</ErrorText>
-            <Notice>{notice}</Notice>
-            <button className="btn secondary" type="submit" disabled={join.busy}>Enrol</button>
+          <form className="inline-form" onSubmit={join.run}>
+            <input
+              aria-label="Enrolment code" placeholder="Enrolment code" required maxLength={12}
+              autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)}
+            />
+            <Button type="submit" kind="secondary" busy={join.busy}>Enrol</Button>
           </form>
-        </section>
+          <ErrorText>{join.error}</ErrorText>
+        </Card>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,60 +1,67 @@
+import { Megaphone, Plus, Send, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { ErrorText, Loaded, Notice } from '../../components/Status';
+import { toast } from 'sonner';
+import { useConfirm } from '../../components/Confirm';
+import { Field } from '../../components/Fields';
+import { Card, Row } from '../../components/Layouts';
+import { Button, ErrorText, Loaded } from '../../components/Status';
 import { createAnnouncement, deleteAnnouncement, listAnnouncements } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
 import * as store from '../../lib/offlineStore';
-import { useOnline } from '../../lib/OfflineProvider';
 import { useAction } from '../../lib/useAction';
-import { useLoad } from '../../lib/useLoad';
+import { refresh, useLoad } from '../../lib/useLoad';
+import { useOnline } from '../../lib/useOnline';
 
 export default function Announcements({ courseId, canEdit }) {
-  const items = useLoad(() => listAnnouncements(courseId), [courseId], { cacheKey: `announcements:${courseId}` });
+  const confirm = useConfirm();
+  const [writing, setWriting] = useState(false);
+  const items = useLoad(['announcements', courseId], () => listAnnouncements(courseId), { saved: true });
   const remove = useAction(async (item) => {
-    if (!window.confirm(`Delete "${item.title}"?`)) return;
+    if (!(await confirm({ title: `Delete "${item.title}"?`, text: 'Students will no longer see it.', action: 'Delete' }))) return;
     await deleteAnnouncement(item.id);
-    items.reload();
+    refresh('announcements');
   });
 
   return (
-    <section className="card">
-      <h3>Announcements</h3>
-      {canEdit && <Composer courseId={courseId} onPublished={items.reload} />}
+    <Card
+      title="Announcements" icon={Megaphone}
+      action={canEdit && <Button kind="quiet" small icon={writing ? X : Plus} onClick={() => setWriting(!writing)}>{writing ? 'Close' : 'New post'}</Button>}
+    >
+      {canEdit && <Outbox courseId={courseId} writing={writing} onDone={() => setWriting(false)} />}
       <ErrorText>{remove.error}</ErrorText>
       <Loaded result={items} empty="No announcements yet.">
         <div className="list">
           {items.data?.map((item) => (
-            <article className="list-item" key={item.id}>
-              <div>
+            <article className="row" key={item.id}>
+              <div className="row-text">
                 <strong>{item.title}</strong>
                 {item.body && <p className="body-text">{item.body}</p>}
-                <span className="muted">{item.author_name} · {new Date(item.created_at).toLocaleString()}</span>
+                <small>{item.author_name} · {formatDateTime(item.created_at)}</small>
               </div>
-              {canEdit && (
-                <button className="btn small secondary" type="button" onClick={() => remove.run(item)}>Delete</button>
-              )}
+              {canEdit && <Button kind="quiet" small icon={Trash2} aria-label={`Delete ${item.title}`} onClick={() => remove.run(item)} />}
             </article>
           ))}
         </div>
       </Loaded>
-    </section>
+    </Card>
   );
 }
 
-function Composer({ courseId, onPublished }) {
+/** Publishes announcements, and holds any written offline until there is a connection. */
+function Outbox({ courseId, writing, onDone }) {
   const online = useOnline();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [notice, setNotice] = useState('');
   const [queue, setQueue] = useState(store.getQueue);
-  const waiting = queue.filter((item) => item.course_id === courseId);
 
   const sync = useCallback(async () => {
     const sent = await store.syncQueue(createAnnouncement);
     setQueue(store.getQueue());
     if (sent) {
-      setNotice(`${sent} saved announcement${sent > 1 ? 's' : ''} published.`);
-      onPublished();
+      toast.success(`${sent} saved announcement${sent > 1 ? 's' : ''} published`);
+      refresh('announcements');
     }
-  }, [onPublished]);
+  }, []);
 
   useEffect(() => {
     if (online) sync();
@@ -62,20 +69,20 @@ function Composer({ courseId, onPublished }) {
 
   const publish = useAction(async (event) => {
     event.preventDefault();
-    setNotice('');
     const announcement = { course_id: courseId, title, body };
     try {
       await createAnnouncement(announcement);
-      setNotice('Published.');
-      onPublished();
+      toast.success('Announcement published');
+      refresh('announcements');
     } catch (error) {
       if (!error.isNetwork) throw error;
       if (!store.enqueue(announcement)) throw new Error('You are offline and this could not be saved. Keep the text and try again.');
       setQueue(store.getQueue());
-      setNotice('You are offline. This will be published when you reconnect.');
+      toast.info('You are offline. This will be published when you reconnect.');
     }
     setTitle('');
     setBody('');
+    onDone();
   });
 
   const discard = (key) => {
@@ -84,18 +91,20 @@ function Composer({ courseId, onPublished }) {
   };
 
   return (
-    <form className="form composer" onSubmit={publish.run}>
-      <label>Title<input required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label>Message<textarea rows="4" maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} /></label>
-      <ErrorText>{publish.error}</ErrorText>
-      <Notice>{notice}</Notice>
-      {waiting.map((item) => (
-        <div className="list-item" key={item.key}>
-          <span><strong>{item.title}</strong><br /><span className="muted">{item.error ?? 'Waiting to publish'}</span></span>
-          <button className="btn small secondary" type="button" onClick={() => discard(item.key)}>Discard</button>
-        </div>
+    <>
+      {writing && (
+        <form className="form inset" onSubmit={publish.run}>
+          <Field label="Title" required autoFocus maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <label>Message<textarea rows="4" maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+          <ErrorText>{publish.error}</ErrorText>
+          <Button type="submit" icon={Send} busy={publish.busy}>Publish</Button>
+        </form>
+      )}
+      {queue.filter((item) => item.course_id === courseId).map((item) => (
+        <Row key={item.key} title={item.title} detail={item.error ?? 'Waiting to publish'}>
+          <Button kind="secondary" small onClick={() => discard(item.key)}>Discard</Button>
+        </Row>
       ))}
-      <button className="btn primary" type="submit" disabled={publish.busy}>Publish</button>
-    </form>
+    </>
   );
 }

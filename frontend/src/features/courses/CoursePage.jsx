@@ -1,70 +1,73 @@
+import { CirclePlus, UserMinus, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
-import { ErrorText, Loaded } from '../../components/Status';
+import { useConfirm } from '../../components/Confirm';
+import { Card, CodeBox, PageHead, Row } from '../../components/Layouts';
+import { Button, ErrorText, Loaded } from '../../components/Status';
 import { listCourses, listStudents, removeStudent } from '../../lib/api';
 import { useAction } from '../../lib/useAction';
-import { useLoad } from '../../lib/useLoad';
+import { refresh, useLoad } from '../../lib/useLoad';
 import Announcements from '../communications/Announcements';
 import Materials from '../communications/Materials';
 
 export default function CoursePage() {
   const courseId = Number(useParams().id);
   const isTeacher = useAuth().user.role === 'teacher';
-  const courses = useLoad(listCourses, [], { cacheKey: 'courses' });
+  const courses = useLoad(['courses'], listCourses, { saved: true });
   const course = courses.data?.find((item) => item.id === courseId);
 
-  return (
-    <div className="page">
+  if (!course) {
+    return (
       <Loaded result={courses} empty="You have no courses yet.">
-        {course ? (
-          <>
-            <div className="hero">
-              <div>
-                <h2>{course.code}</h2>
-                <p>{course.title}{!isTeacher && ` · ${course.lecturer_name}`}</p>
-              </div>
-              {isTeacher && (
-                <div className="code-box">
-                  <span className="muted">Enrolment code for students</span>
-                  <strong>{course.enrol_code}</strong>
-                </div>
-              )}
-            </div>
-            <div className="grid grid-2">
-              <Announcements courseId={courseId} canEdit={isTeacher} />
-              <Materials courseId={courseId} canEdit={isTeacher} />
-              {isTeacher && <Students courseId={courseId} />}
-            </div>
-          </>
-        ) : <section className="card"><h2>Course not found</h2></section>}
+        <PageHead title="Course not found" back="/" />
       </Loaded>
-      <div className="btn-row"><Link className="btn secondary" to="/">Back to dashboard</Link></div>
-    </div>
+    );
+  }
+  return (
+    <>
+      <PageHead title={course.code} text={isTeacher ? course.title : `${course.title} · ${course.lecturer_name}`} back="/">
+        {isTeacher && (
+          <>
+            <CodeBox label="Enrolment code" code={course.enrol_code} />
+            <Link className="btn primary" to={`/teacher/session/new?course=${courseId}`}>
+              <CirclePlus size={18} aria-hidden="true" />Start session
+            </Link>
+          </>
+        )}
+      </PageHead>
+      <div className="columns">
+        <Announcements key={`a${courseId}`} courseId={courseId} canEdit={isTeacher} />
+        <Materials key={`m${courseId}`} courseId={courseId} canEdit={isTeacher} />
+        {isTeacher && <Students courseId={courseId} />}
+      </div>
+    </>
   );
 }
 
 function Students({ courseId }) {
-  const students = useLoad(() => listStudents(courseId), [courseId]);
+  const confirm = useConfirm();
+  const students = useLoad(['students', courseId], () => listStudents(courseId));
   const remove = useAction(async (person) => {
-    if (!window.confirm(`Remove ${person.name} from this course?`)) return;
+    if (!(await confirm({
+      title: `Remove ${person.name}?`, text: 'They will need the enrolment code to join this course again.', action: 'Remove',
+    }))) return;
     await removeStudent(courseId, person.id);
-    students.reload();
+    refresh('students', courseId);
+    refresh('courses');
   });
 
   return (
-    <section className="card">
-      <h3>Students</h3>
+    <Card title="Students" icon={Users} action={<span className="muted">{students.data?.length}</span>}>
       <ErrorText>{remove.error}</ErrorText>
       <Loaded result={students} empty="Nobody has enrolled yet. Share the enrolment code.">
         <div className="list">
           {students.data?.map((person) => (
-            <div className="list-item" key={person.id}>
-              <span><strong>{person.name}</strong><br /><span className="muted">{person.matric_or_staff_id}</span></span>
-              <button className="btn small secondary" type="button" onClick={() => remove.run(person)}>Remove</button>
-            </div>
+            <Row key={person.id} title={person.name} detail={person.matric_or_staff_id}>
+              <Button kind="quiet" small icon={UserMinus} aria-label={`Remove ${person.name}`} onClick={() => remove.run(person)} />
+            </Row>
           ))}
         </div>
       </Loaded>
-    </section>
+    </Card>
   );
 }

@@ -1,6 +1,9 @@
+import { MapPin } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ErrorText } from '../../components/Status';
+import { useNavigate } from 'react-router-dom';
+import { Field } from '../../components/Fields';
+import { PageHead } from '../../components/Layouts';
+import { Button, ErrorText } from '../../components/Status';
 import { joinSession } from '../../lib/api';
 import { getDeviceId } from '../../lib/deviceId';
 import { getCurrentPosition } from '../../lib/geolocation';
@@ -18,27 +21,16 @@ export default function StudentJoin() {
   });
 
   return (
-    <div className="page">
-      <section className="card narrow">
-        <h2>Join session</h2>
-        <p className="muted">Enter the code your lecturer is showing. We check your location to confirm you are in class.</p>
-        <form className="form" onSubmit={join.run}>
-          <label>
-            Join code
-            <input
-              className="code-input" required maxLength={10} autoCapitalize="characters" autoComplete="off"
-              value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
-            />
-          </label>
-          <ErrorText>{join.error}</ErrorText>
-          <div className="btn-row">
-            <button className="btn primary" type="submit" disabled={join.busy}>
-              {join.busy ? 'Checking your location…' : 'Continue'}
-            </button>
-            <Link className="btn secondary" to="/student/dashboard">Back</Link>
-          </div>
-        </form>
-      </section>
+    <div className="narrow">
+      <PageHead title="Check in" text="Enter the code your lecturer is showing. We check that you are in class." />
+      <form className="card form" onSubmit={join.run}>
+        <Field
+          label="Join code" className="code-input" required maxLength={10} autoCapitalize="characters" autoComplete="off"
+          value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        <ErrorText>{join.error}</ErrorText>
+        <Button type="submit" icon={MapPin} busy={join.busy}>{join.busy ? 'Checking your location…' : 'Continue'}</Button>
+      </form>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import * as api from '../lib/api';
 import { refreshSession, setAccessToken, setSessionEndHandler } from '../lib/apiClient';
 import * as store from '../lib/offlineStore';
+import { queryClient } from '../lib/useLoad';
 
 const AuthContext = createContext(null);
 const LOGOUT_PENDING = 'geotend-logout-pending';
@@ -23,7 +24,10 @@ export function AuthProvider({ children }) {
   // The role always comes from the server's answer, never from a form.
   const setUser = useCallback((next) => {
     if (next) store.saveUser(next);
-    else store.forgetUser();
+    else {
+      store.forgetUser();
+      queryClient.clear();
+    }
     setUserState(next);
   }, []);
 
@@ -60,6 +64,7 @@ export function AuthProvider({ children }) {
     }
     setAccessToken(null);
     store.clearAll();
+    queryClient.clear();
     setUserState(null);
   }, []);
 

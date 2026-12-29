@@ -2,30 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Smart location-based attendance tracking system. Built by The Game Changers" />
-    <meta name="theme-color" content="#14b8a6" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="University attendance checked by location and a changing QR code" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="GeoTend" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="color-scheme" content="light dark" />
-    <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <link rel="apple-touch-icon" href="/logo.svg" />
-    <link rel="shortcut icon" href="/logo.svg" />
-    <title>GeoTend - Attendance Experience</title>
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>GeoTend</title>
     <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        background: #0f172a;
-        color: #ffffff;
-      }
+      /* Painted before any script loads. The app reuses it while signing in. */
+      body { margin: 0; background: #f6f8fb; }
+      .boot { min-height: 100vh; display: grid; place-content: center; justify-items: center; }
+      .boot img { width: 112px; height: 112px; animation: boot 1.4s ease-in-out infinite; }
+      @keyframes boot { 50% { opacity: .55; transform: scale(.96); } }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><img src="/logo.svg" alt="Loading GeoTend" /></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

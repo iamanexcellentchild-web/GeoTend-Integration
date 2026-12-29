@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core.models import AuditEvent
@@ -73,7 +74,7 @@ class SessionTests(AttendanceTestCase):
         self.assertEqual(self.client_for(self.outsider).get(SESSIONS).json(), [])
 
     def test_lecturer_pages_are_private(self):
-        for page in ('', 'roster/', 'analytics/', 'export/'):
+        for page in ('', 'export/'):
             self.assertEqual(self.client_for(self.teacher).get(self.url + page).status_code, 200, page)
             self.assertEqual(self.client_for(self.other_teacher).get(self.url + page).status_code, 404, page)
             self.assertEqual(self.client_for(self.student).get(self.url + page).status_code, 403, page)
@@ -220,11 +221,26 @@ class ReportTests(AttendanceTestCase):
         self.client_for(self.teacher).post(self.url + 'end/')
         late = self.make_user('late')
         Enrollment.objects.create(course=self.course, student=late)
-        data = self.client_for(self.teacher).get(self.url + 'analytics/').json()
-        self.assertEqual((data['expected'], data['present'], data['absent'], data['attendance_rate']), (2, 1, 1, 50))
+        data = self.client_for(self.teacher).get(self.url).json()
+        summary = data['summary']
+        self.assertEqual(
+            (summary['expected'], summary['present'], summary['absent'], summary['attendance_rate']), (2, 1, 1, 50))
+        self.assertEqual([row['status'] for row in data['students']], ['absent', 'present'])
         statuses = [self.client_for(user).get('/api/attendance/history/').json()
                     for user in (self.student, self.classmate, late)]
         self.assertEqual([[row['status'] for row in rows] for rows in statuses], [['present'], ['absent'], []])
+
+    def test_big_classes_need_no_extra_queries(self):
+        client = self.client_for(self.teacher)
+        with CaptureQueriesContext(connection) as small:
+            client.get(self.url)
+        expected = len(small)
+        for number in range(20):
+            user = self.make_user(f'extra{number}')
+            Enrollment.objects.create(course=self.course, student=user)
+            self.join(user)
+        with self.assertNumQueries(expected):
+            self.assertEqual(len(client.get(self.url).json()['students']), 22)
 
     def test_csv_has_one_safe_row_per_student(self):
         self.student.first_name = '=HYPERLINK("http://evil")'

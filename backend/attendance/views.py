@@ -69,24 +69,22 @@ class SessionListView(RoleByMethodMixin, CheckInMixin, APIView):
 
 
 class SessionDetailView(TeacherSessionView):
+    """Everything the lecturer's session page shows, in one request."""
+
     def get(self, request, session_id):
-        return Response(TeacherSessionSerializer(self.get_session(session_id)).data)
+        session = self.get_session(session_id)
+        students = reports.roster(session)
+        return Response({
+            'session': TeacherSessionSerializer(session).data,
+            'summary': reports.summarise(students),
+            'students': students,
+        })
 
 
 class SessionEndView(TeacherSessionView):
     def post(self, request, session_id):
         session = checkin.end_session(self.get_session(session_id))
         return Response(TeacherSessionSerializer(session).data)
-
-
-class SessionRosterView(TeacherSessionView):
-    def get(self, request, session_id):
-        return Response(reports.roster(self.get_session(session_id)))
-
-
-class SessionAnalyticsView(TeacherSessionView):
-    def get(self, request, session_id):
-        return Response(reports.analytics(self.get_session(session_id)))
 
 
 class SessionExportView(TeacherSessionView):

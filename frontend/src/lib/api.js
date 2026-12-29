@@ -26,8 +26,6 @@ export const listSessions = () => api('/attendance/sessions/');
 export const getSession = (id) => api(`/attendance/sessions/${id}/`);
 export const createSession = (data) => post('/attendance/sessions/', data);
 export const endSession = (id) => post(`/attendance/sessions/${id}/end/`);
-export const getRoster = (id) => api(`/attendance/sessions/${id}/roster/`);
-export const getAnalytics = (id) => api(`/attendance/sessions/${id}/analytics/`);
 export const exportSession = (id, name) => download(`/attendance/sessions/${id}/export/`, name);
 export const scanStudent = (id, qrToken) => post(`/attendance/sessions/${id}/scan/`, { qr_token: qrToken });
 export const markManually = (id, data) => post(`/attendance/sessions/${id}/mark/`, data);

@@ -48,13 +48,16 @@ export function clearAll() {
     .forEach((key) => localStorage.removeItem(key));
 }
 
-/** Earlier versions kept login tokens and shared caches here. */
+/** Earlier versions kept login tokens and private API responses on the device. */
 export function removeLegacyData() {
   Object.keys(localStorage)
     .filter((key) => key.startsWith('geotend_') || [
       'accessToken', 'refreshToken', 'geoRole', 'geoVerified', 'lastQrToken', 'lastSessionId',
     ].includes(key))
     .forEach((key) => localStorage.removeItem(key));
+  if ('caches' in window) {
+    caches.keys().then((names) => names.filter((name) => name.startsWith('geotend-')).forEach((name) => caches.delete(name)));
+  }
 }
 
 // Announcements waiting to be sent. Attendance is never queued: it only counts

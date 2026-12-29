@@ -1,4 +1,4 @@
-"""One roster feeds the live list, the analytics and the CSV, so they agree."""
+"""One roster feeds the student list, the totals and the CSV, so they agree."""
 
 import csv
 import io
@@ -51,24 +51,14 @@ def roster(session):
     return sorted(rows, key=lambda row: row['name'].lower())
 
 
-def analytics(session):
-    counts = Counter(row['status'] for row in roster(session))
-    total = sum(counts.values())
-    attended = counts['present'] + counts['flagged']
+def summarise(rows):
+    counts = Counter(row['status'] for row in rows)
+    attended = sum(counts[status] for status in ATTENDED)
     return {
-        'session_id': session.pk,
-        'course_id': session.course_id,
-        'course_code': session.course.code,
-        'course_title': session.course.title,
-        'is_open': session.is_open,
-        'start_time': session.start_time,
-        'expected': total,
-        'present': counts['present'],
-        'flagged': counts['flagged'],
-        'rejected': counts['rejected'],
-        'pending': counts['pending'],
-        'absent': counts['absent'],
-        'attendance_rate': round(attended / total * 100, 1) if total else 0,
+        **{status: counts[status] for status in ('present', 'flagged', 'pending', 'rejected', 'absent')},
+        'checked_in': attended,
+        'expected': len(rows),
+        'attendance_rate': round(attended / len(rows) * 100, 1) if rows else 0,
     }
 
 

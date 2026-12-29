@@ -43,7 +43,8 @@ send `device_id`.
 | POST `/sessions/<id>/mark/` | Lecturer | `student_id`, `reason` |
 | POST `/records/<id>/review/` | Lecturer | `decision` (`present` or `rejected`), `reason` |
 | POST `/sessions/<id>/end/` | Lecturer | Close the session |
-| GET `/sessions/<id>/`, `roster/`, `analytics/`, `export/` | Lecturer | Details, student list, totals, CSV |
+| GET `/sessions/<id>/` | Lecturer | `session`, `summary` totals and `students` |
+| GET `/sessions/<id>/export/` | Lecturer | CSV file |
 | GET `/history/` | Student | Own attendance, including absences |
 
 ## Announcements and files

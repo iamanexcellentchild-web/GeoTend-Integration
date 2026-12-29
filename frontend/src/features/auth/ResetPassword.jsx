@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ErrorText, Notice } from '../../components/Status';
+import { EmailCodeField, Field, PasswordField } from '../../components/Fields';
+import { Button, ErrorText, Notice } from '../../components/Status';
 import { confirmPasswordReset, requestPasswordReset } from '../../lib/api';
 import { useAction } from '../../lib/useAction';
 
@@ -23,43 +24,24 @@ export default function ResetPassword() {
   });
 
   return (
-    <div className="page">
-      <section className="card narrow">
-        <h2>Reset your password</h2>
-        <Notice>{notice}</Notice>
-        {step !== 'done' && (
-          <form className="form" onSubmit={submit.run}>
-            {step === 'email' ? (
-              <label>
-                University email
-                <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </label>
-            ) : (
-              <>
-                <label>
-                  6-digit code
-                  <input
-                    className="code-input" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}"
-                    maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.trim())}
-                  />
-                </label>
-                <label>
-                  New password
-                  <input
-                    type="password" autoComplete="new-password" minLength={8} required
-                    value={password} onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            <ErrorText>{submit.error}</ErrorText>
-            <button className="btn primary" type="submit" disabled={submit.busy}>
-              {submit.busy ? 'Please wait…' : step === 'email' ? 'Email me a code' : 'Change password'}
-            </button>
-          </form>
-        )}
-        <p className="links"><Link to="/login">Back to sign in</Link></p>
-      </section>
-    </div>
+    <section className="card narrow">
+      <h1>Reset your password</h1>
+      <Notice>{notice}</Notice>
+      {step !== 'done' && (
+        <form className="form" onSubmit={submit.run}>
+          {step === 'email' ? (
+            <Field label="University email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          ) : (
+            <>
+              <EmailCodeField value={code} onChange={setCode} />
+              <PasswordField label="New password" isNew value={password} onChange={(e) => setPassword(e.target.value)} />
+            </>
+          )}
+          <ErrorText>{submit.error}</ErrorText>
+          <Button type="submit" busy={submit.busy}>{step === 'email' ? 'Email me a code' : 'Change password'}</Button>
+        </form>
+      )}
+      <p className="links"><Link to="/login">Back to sign in</Link></p>
+    </section>
   );
 }

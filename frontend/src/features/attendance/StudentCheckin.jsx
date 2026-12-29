@@ -1,10 +1,12 @@
+import { CircleCheck, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ErrorText, StatusBadge } from '../../components/Status';
+import { Button, ErrorText, Spinner } from '../../components/Status';
 import { getMyCheckIn, renewQr } from '../../lib/api';
 import { getDeviceId } from '../../lib/deviceId';
 import { getCurrentPosition } from '../../lib/geolocation';
+import { refresh } from '../../lib/useLoad';
 
 const RENEW_BEFORE_MS = 10_000; // time to get a new GPS fix before the old code dies
 const RETRY_MS = 15_000;
@@ -79,40 +81,47 @@ export default function StudentCheckin() {
     return () => { clearInterval(clock); clearInterval(poll); };
   }, [id, done]);
 
+  useEffect(() => {
+    if (done) ['history', 'sessions'].forEach((key) => refresh(key));
+  }, [done]);
+
   const secondsLeft = qr ? Math.max(0, Math.ceil((qr.expiresAt - now) / 1000)) : 0;
 
-  return (
-    <div className="page">
-      <section className="card narrow center">
-        <h2>{course || 'Attendance'} check-in</h2>
-        {FINAL.includes(status) ? (
-          <div className="scan-result present" role="status">
-            <strong>You are checked in</strong>
-            <span>{status === 'flagged' ? 'Your lecturer will review this check-in.' : 'Your attendance has been recorded.'}</span>
-          </div>
-        ) : closed ? (
-          <ErrorText>{error || 'This session has ended.'}</ErrorText>
-        ) : (
-          <>
-            <p className="muted">Show this code to your lecturer. It changes automatically, so screenshots stop working.</p>
-            {qr && secondsLeft > 0 ? (
-              <>
-                <div className="qr-box" data-testid="qr">
-                  <QRCodeSVG value={qr.token} size={260} level="M" marginSize={3} title="Your check-in code" />
-                </div>
-                <p className="muted">New code in about {Math.max(1, secondsLeft - RENEW_BEFORE_MS / 1000)} s</p>
-              </>
-            ) : <p className="muted"><span className="spinner" /> Checking your location…</p>}
-            <ErrorText>{error}</ErrorText>
-            {error && <button className="btn secondary" type="button" onClick={renew}>Try again now</button>}
-          </>
-        )}
-        <div className="btn-row centered">
-          {done && FINAL.includes(status) && <StatusBadge status={status} />}
-          <Link className="btn secondary" to="/student/history">View history</Link>
-          <Link className="btn secondary" to="/student/dashboard">Dashboard</Link>
-        </div>
+  if (FINAL.includes(status)) {
+    return (
+      <section className="card narrow center" role="status">
+        <span className="big-icon"><CircleCheck size={32} aria-hidden="true" /></span>
+        <h1>You are checked in</h1>
+        <p className="muted">
+          {course && `${course} · `}{status === 'flagged' ? 'Your lecturer will review this check-in.' : 'Your attendance has been recorded.'}
+        </p>
+        <Link className="btn primary" to="/student/history">View history</Link>
       </section>
-    </div>
+    );
+  }
+  if (closed) {
+    return (
+      <section className="card narrow center">
+        <h1>{course || 'Attendance'} check-in</h1>
+        <ErrorText>{error || 'This session has ended.'}</ErrorText>
+        <Link className="btn secondary" to="/student/dashboard">Go home</Link>
+      </section>
+    );
+  }
+  return (
+    <section className="card narrow center">
+      <h1>{course || 'Attendance'} check-in</h1>
+      <p className="muted">Show this code to your lecturer. It changes automatically, so screenshots stop working.</p>
+      {qr && secondsLeft > 0 ? (
+        <>
+          <div className="qr-box" data-testid="qr">
+            <QRCodeSVG value={qr.token} size={260} level="M" marginSize={3} title="Your check-in code" />
+          </div>
+          <p className="muted">New code in about {Math.max(1, secondsLeft - RENEW_BEFORE_MS / 1000)} s</p>
+        </>
+      ) : <p className="muted with-icon"><Spinner /> Checking your location…</p>}
+      <ErrorText>{error}</ErrorText>
+      {error && <Button kind="secondary" icon={RotateCw} onClick={renew}>Try again now</Button>}
+    </section>
   );
 }

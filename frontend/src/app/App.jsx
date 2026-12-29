@@ -1,77 +1,75 @@
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
-import Navbar from '../components/Navbar';
-import OfflineIndicator from '../components/OfflineIndicator';
-import SessionAnalytics from '../features/analytics/SessionAnalytics';
-import SessionCreate from '../features/attendance/SessionCreate';
-import SessionLive from '../features/attendance/SessionLive';
-import StudentCheckin from '../features/attendance/StudentCheckin';
-import StudentHistory from '../features/attendance/StudentHistory';
-import StudentJoin from '../features/attendance/StudentJoin';
+import { lazy, Suspense } from 'react';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { ConfirmProvider } from '../components/Confirm';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { LoadingScreen, Spinner } from '../components/Status';
 import AuthPage from '../features/auth/AuthPage';
-import ResetPassword from '../features/auth/ResetPassword';
-import CoursePage from '../features/courses/CoursePage';
-import StudentDashboard from '../features/courses/StudentDashboard';
-import TeacherDashboard from '../features/courses/TeacherDashboard';
-import ProfileEdit from '../features/profile/ProfileEdit';
 import { useAuth } from './AuthProvider';
+import Layout from './Layout';
 import RequireAuth, { homeFor } from './RequireAuth';
 
-const teacher = (page) => <RequireAuth role="teacher">{page}</RequireAuth>;
-const student = (page) => <RequireAuth role="student">{page}</RequireAuth>;
+// Each page is its own download, so the first screen stays small.
+const ResetPassword = lazy(() => import('../features/auth/ResetPassword'));
+const ProfileEdit = lazy(() => import('../features/profile/ProfileEdit'));
+const CoursePage = lazy(() => import('../features/courses/CoursePage'));
+const StudentDashboard = lazy(() => import('../features/courses/StudentDashboard'));
+const TeacherDashboard = lazy(() => import('../features/courses/TeacherDashboard'));
+const SessionCreate = lazy(() => import('../features/attendance/SessionCreate'));
+const SessionPage = lazy(() => import('../features/attendance/SessionPage'));
+const StudentJoin = lazy(() => import('../features/attendance/StudentJoin'));
+const StudentCheckin = lazy(() => import('../features/attendance/StudentCheckin'));
+const StudentHistory = lazy(() => import('../features/attendance/StudentHistory'));
+
+const Only = ({ role }) => <RequireAuth role={role}><Outlet /></RequireAuth>;
 
 function Home() {
   const { user } = useAuth();
   return <Navigate to={user ? homeFor(user) : '/login'} replace />;
 }
 
-function NotFound() {
-  return (
-    <div className="page">
-      <section className="card">
-        <h2>Page not found</h2>
-        <Link className="btn primary" to="/">Go home</Link>
-      </section>
-    </div>
-  );
-}
+const NotFound = () => (
+  <section className="card narrow center">
+    <h1>Page not found</h1>
+    <Link className="btn primary" to="/">Go home</Link>
+  </section>
+);
 
 export default function App() {
-  const { user, ready } = useAuth();
-  if (!ready) return <div className="page center"><span className="spinner" /></div>;
+  const { ready } = useAuth();
+  const { pathname } = useLocation();
+  if (!ready) return <LoadingScreen />;
 
   return (
-    <div className="app-shell">
-      <OfflineIndicator />
-      <header className="topbar">
-        <Link to="/">
-          <p className="eyebrow">UNILAG classroom attendance</p>
-          <h1>GeoTend</h1>
-        </Link>
-        {user ? <Navbar /> : (
-          <nav className="top-nav" aria-label="Primary">
-            <NavLink to="/register">Register</NavLink>
-            <NavLink to="/login">Login</NavLink>
-          </nav>
-        )}
-      </header>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<AuthPage key="login" type="login" />} />
-        <Route path="/register" element={<AuthPage key="register" type="register" />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/profile/edit" element={<RequireAuth><ProfileEdit /></RequireAuth>} />
-        <Route path="/teacher/dashboard" element={teacher(<TeacherDashboard />)} />
-        <Route path="/teacher/course/:id" element={teacher(<CoursePage />)} />
-        <Route path="/teacher/session/new" element={teacher(<SessionCreate />)} />
-        <Route path="/teacher/session/:id/live" element={teacher(<SessionLive />)} />
-        <Route path="/teacher/session/:id/analytics" element={teacher(<SessionAnalytics />)} />
-        <Route path="/student/dashboard" element={student(<StudentDashboard />)} />
-        <Route path="/student/course/:id" element={student(<CoursePage />)} />
-        <Route path="/student/join" element={student(<StudentJoin />)} />
-        <Route path="/student/session/:id/checkin" element={student(<StudentCheckin />)} />
-        <Route path="/student/history" element={student(<StudentHistory />)} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </div>
+    <ConfirmProvider>
+      <Layout>
+        <ErrorBoundary key={pathname}>
+          <Suspense fallback={<div className="center pad"><Spinner size={28} /></div>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<AuthPage key="login" type="login" />} />
+              <Route path="/register" element={<AuthPage key="register" type="register" />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route element={<Only />}>
+                <Route path="/profile/edit" element={<ProfileEdit />} />
+              </Route>
+              <Route path="/teacher" element={<Only role="teacher" />}>
+                <Route path="dashboard" element={<TeacherDashboard />} />
+                <Route path="course/:id" element={<CoursePage />} />
+                <Route path="session/new" element={<SessionCreate />} />
+                <Route path="session/:id" element={<SessionPage />} />
+              </Route>
+              <Route path="/student" element={<Only role="student" />}>
+                <Route path="dashboard" element={<StudentDashboard />} />
+                <Route path="course/:id" element={<CoursePage />} />
+                <Route path="join" element={<StudentJoin />} />
+                <Route path="session/:id/checkin" element={<StudentCheckin />} />
+                <Route path="history" element={<StudentHistory />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </Layout>
+    </ConfirmProvider>
   );
 }

@@ -1,30 +1,29 @@
-import { Link } from 'react-router-dom';
+import { Card, PageHead, Row } from '../../components/Layouts';
 import { Loaded, StatusBadge } from '../../components/Status';
 import { getHistory } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
 
 export default function StudentHistory() {
-  const history = useLoad(getHistory, [], { cacheKey: 'history' });
+  const history = useLoad(['history'], getHistory, { saved: true });
+  // Sessions still open are not counted until they are decided.
+  const decided = history.data?.filter((row) => row.status !== 'pending') ?? [];
+  const attended = decided.filter((row) => ['present', 'flagged'].includes(row.status)).length;
 
   return (
-    <div className="page">
-      <section className="card">
-        <h2>Attendance history</h2>
+    <>
+      <PageHead title="Attendance history" text={decided.length > 0 && `You attended ${attended} of ${decided.length} sessions (${Math.round((attended / decided.length) * 100)}%).`} />
+      <Card>
         <Loaded result={history} empty="No sessions yet.">
           <div className="list">
             {history.data?.map((row) => (
-              <div className="list-item" key={row.session_id}>
-                <span>
-                  <strong>{row.course_code}</strong> {row.course_title}<br />
-                  <span className="muted">{new Date(row.start_time).toLocaleString()}</span>
-                </span>
+              <Row key={row.session_id} title={`${row.course_code} ${row.course_title}`} detail={formatDateTime(row.start_time)}>
                 <StatusBadge status={row.status} />
-              </div>
+              </Row>
             ))}
           </div>
         </Loaded>
-        <div className="btn-row"><Link className="btn primary" to="/student/dashboard">Back to dashboard</Link></div>
-      </section>
-    </div>
+      </Card>
+    </>
   );
 }
