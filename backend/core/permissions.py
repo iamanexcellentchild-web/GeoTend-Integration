@@ -12,6 +12,15 @@ class IsStudent(IsAuthenticated):
         return super().has_permission(request, view) and user.is_email_verified and user.role == user.Role.STUDENT
 
 
+class IsCompleteStudent(IsStudent):
+    """For anything that puts a student on a class list."""
+
+    message = 'Add your name and matric number to your profile first.'
+
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.user.profile_complete
+
+
 class IsApprovedTeacher(IsAuthenticated):
     message = 'An approved lecturer account is required.'
 

@@ -10,8 +10,7 @@ from core.codes import random_code
 from courses.models import Course, Enrollment
 
 from ..models import AttendanceRecord, Session
-from . import qr, risk
-from .geofence import haversine_distance
+from .location import find_flags, haversine_distance
 
 Status = AttendanceRecord.Status
 
@@ -53,20 +52,47 @@ def end_session(session):
     return session
 
 
-def verify_location(session, student, *, latitude, longitude, accuracy, device_id):
-    """Check a student's position and return their record, ready for a QR code.
+def refresh_code(session):
+    """Give an open session a new code once the current one is old enough.
 
-    A failed check is saved before the error is raised, so the lecturer sees
-    the rejected attempt.
+    This runs whenever the code is shown or used, so no timer is needed. The
+    old code stops working as soon as the new one is saved.
     """
-    _require_open(session)
+    for _ in range(5):
+        if not session.is_open or timezone.now() < session.code_changes_at:
+            return session
+        try:
+            with transaction.atomic():
+                # Look again under a lock, so two requests make one new code.
+                session = Session.objects.select_for_update(of=('self',)).select_related('course').get(pk=session.pk)
+                if session.is_open and timezone.now() >= session.code_changes_at:
+                    session.code = random_code(6)
+                    session.code_changed_at = timezone.now()
+                    session.save(update_fields=['code', 'code_changed_at'])
+        except IntegrityError:
+            session.refresh_from_db()  # that code is in use, try another
+    return session
+
+
+def check_in(student, *, code, latitude, longitude, accuracy, device_id):
+    """Mark a student present: the right code, from inside the class area.
+
+    A refused location is saved before the error is raised, so the lecturer
+    sees the attempt.
+    """
+    session = Session.objects.open().filter(code=code).select_related('course').first()
+    if session is None or refresh_code(session).code != code:
+        raise CheckInError('That code is not in use. Enter the one showing now.', 404)
     _require_enrolled(session, student)
     distance = haversine_distance(latitude, longitude, session.latitude, session.longitude)
     inside = distance <= session.radius_m
 
     with transaction.atomic():
         AttendanceRecord.objects.get_or_create(session=session, student=student)
-        record = AttendanceRecord.objects.select_for_update().get(session=session, student=student)
+        record = (
+            AttendanceRecord.objects.select_for_update(of=('self',))
+            .select_related('session__course').get(session=session, student=student)
+        )
         if record.status in {Status.PRESENT, Status.FLAGGED}:
             return record
         if record.decided_by_id:
@@ -77,46 +103,18 @@ def verify_location(session, student, *, latitude, longitude, accuracy, device_i
         record.distance_m = distance
         record.located_at = timezone.now()
         record.device_id = device_id
-        record.status = Status.PENDING if inside else Status.REJECTED
+        record.status = Status.REJECTED
+        if inside:
+            record.flags = find_flags(record)
+            record.status = Status.FLAGGED if record.flags else Status.PRESENT
+            record.method = AttendanceRecord.Method.QR
+            record.marked_at = record.located_at
         record.save()
 
     if not inside:
         raise CheckInError(
             f'You are about {round(distance)} m away, outside the class area. Move closer and try again.', 403
         )
-    return record
-
-
-def scan(session, token):
-    """Mark the student whose QR code the lecturer just scanned."""
-    try:
-        record_id = qr.read(token)
-    except qr.InvalidQR as error:
-        raise CheckInError(str(error)) from error
-
-    with transaction.atomic():
-        # Lock the session too, so ending it and scanning cannot overlap.
-        session = Session.objects.select_for_update().get(pk=session.pk)
-        _require_open(session)
-        record = (
-            AttendanceRecord.objects.select_for_update(of=('self',))
-            .select_related('student')
-            .filter(pk=record_id, session=session)
-            .first()
-        )
-        if record is None:
-            raise CheckInError('This QR code is for a different session.')
-        _require_enrolled(session, record.student)
-        if record.status in {Status.PRESENT, Status.FLAGGED}:
-            raise CheckInError(f'{record.student.display_name} is already checked in.', 409)
-        if record.status == Status.REJECTED:
-            raise CheckInError(f'{record.student.display_name} is not inside the class area.', 403)
-
-        record.flags = risk.find_flags(record)
-        record.status = Status.FLAGGED if record.flags else Status.PRESENT
-        record.method = AttendanceRecord.Method.QR
-        record.marked_at = timezone.now()
-        record.save()
     return record
 
 
@@ -146,11 +144,6 @@ def _decide(record, new_status, lecturer, action, reason, method):
     record.save()
     audit.record(lecturer, action, record, before=before, after=str(new_status), reason=reason)
     return record
-
-
-def _require_open(session):
-    if not session.is_open:
-        raise CheckInError('This session has ended.', 409)
 
 
 def _require_enrolled(session, student):

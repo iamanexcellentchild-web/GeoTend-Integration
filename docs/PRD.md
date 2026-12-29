@@ -4,7 +4,7 @@
 
 GeoTend is a university attendance platform designed to replace manual sign-in and proxy attendance with a secure, location-verified, QR-authenticated system.
 
-The product helps lecturers run class sessions more reliably and gives students a simple way to confirm attendance using their device, location, and a rotating QR code.
+The product helps lecturers run class sessions more reliably and gives students a simple way to confirm attendance using their device, location, and the class QR code.
 
 ---
 
@@ -50,7 +50,7 @@ To create a trusted university attendance system that makes participation more t
 A lecturer creates sessions, defines the attendance zone, monitors participation, and shares course information.
 
 ### Student
-A student joins a class, confirms their presence through location validation, receives a rotating QR code, and marks attendance.
+A student scans or types the class code, confirms their presence through location validation, and is marked present.
 
 ---
 
@@ -73,8 +73,8 @@ A student joins a class, confirms their presence through location validation, re
 - Join a class using a session code
 - Allow location access on their device
 - Confirm that they are within the approved class area
-- Receive a unique rotating QR code
-- Show the QR code to the lecturer, who scans it to mark attendance
+- Scan or type the class code the lecturer shows
+- Be marked present once the code and location are accepted
 - View past attendance records
 
 ---
@@ -85,18 +85,17 @@ A student joins a class, confirms their presence through location validation, re
 1. Lecturer registers and logs in
 2. Lecturer starts a new session
 3. Lecturer defines the class area and session details
-4. Lecturer shares the session code with students
+4. Lecturer shows the class code as a QR code or as text
 5. Lecturer monitors attendance and views analytics
 6. Lecturer exports records or shares announcements/materials
 
 ### Student Flow
 1. Student registers and logs in
-2. Student joins a class using the session code
+2. Student scans or types the class code
 3. Student allows GPS access
 4. System checks whether the student is inside the class location
-5. If verified, a unique QR code appears
-6. Student shows the QR code and the lecturer scans it to mark attendance
-7. Student can review their attendance history later
+5. If the code and location are right, the student is marked present
+6. Student can review their attendance history later
 
 ---
 
@@ -135,7 +134,7 @@ A student joins a class, confirms their presence through location validation, re
 ### Attendance Logic
 - Validate student location on the server
 - Reject attendance if the student is outside the permitted geofence
-- Generate QR codes that are unique and time-based
+- Generate a class code, shown as a QR code and as text, that changes every 30 minutes
 - Prevent duplicate attendance marking
 - Record attendance status as present, rejected, or flagged
 
@@ -194,7 +193,7 @@ A student joins a class, confirms their presence through location validation, re
 - session_id
 - student_id
 - status
-- method (QR scan or marked by the lecturer)
+- method (class code or marked by the lecturer)
 - marked_at
 - decided_by
 - flags
@@ -216,7 +215,7 @@ A student joins a class, confirms their presence through location validation, re
 - Only institutional university emails should be allowed
 - Passwords must be securely hashed
 - GPS location must be validated on the server, not trusted from the client alone
-- QR codes should be time-limited and unique
+- Class codes should be unique, change every 30 minutes and stop working when the session ends
 - Prevent multiple attendance attempts for the same student in one session
 - Detect suspicious attempts such as fake location or VPN use where possible
 - Restrict teacher-only actions to lecturer accounts

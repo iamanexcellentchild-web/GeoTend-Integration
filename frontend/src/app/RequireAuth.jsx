@@ -12,11 +12,12 @@ export const hasAccess = (user) => user.role === 'student'
  * checks the login, role and ownership on every request.
  */
 export default function RequireAuth({ role, children }) {
-  const location = useLocation();
+  const { pathname, search } = useLocation();
   const { user } = useAuth();
 
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   if (role && !hasAccess(user)) return <AccountStatus user={user} />;
+  if (role === 'student' && user.role === role && user.profile_complete === false) return <Navigate to="/profile/edit" replace />;
   if (role && user.role !== role) return <Navigate to={homeFor(user)} replace />;
   return children;
 }

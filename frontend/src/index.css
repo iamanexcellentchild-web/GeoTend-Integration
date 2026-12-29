@@ -186,8 +186,6 @@ input:disabled { color: var(--muted); background: var(--page); }
 .code-box { display: grid; justify-items: center; padding: 8px 18px; border-radius: 10px; background: var(--blue-soft); }
 .code-box strong { font-size: 1.35rem; letter-spacing: .12em; color: var(--navy); }
 .session-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
-.session-top .code-box { padding: 14px 28px; }
-.session-top .code-box strong { font-size: 2.2rem; line-height: 1.2; }
 .progress { flex: 1 1 240px; display: grid; gap: 8px; }
 .big { font-size: 2rem; line-height: 1; }
 progress { width: 100%; height: 10px; border: 0; border-radius: 99px; overflow: hidden; appearance: none; background: #e5ebf2; }
@@ -208,15 +206,19 @@ progress::-moz-progress-bar { background: #14b8a6; }
 .chip[aria-pressed=true] span { color: #cfe0f5; }
 .qr-box { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .qr-box svg { display: block; width: min(68vw, 280px); height: auto; }
+.class-code { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 24px 48px; }
+.class-code-text { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.class-code-letters { font-size: clamp(2.6rem, 9vw, 4.2rem); line-height: 1.1; letter-spacing: .12em; color: var(--navy); }
+.class-code:fullscreen { border: 0; border-radius: 0; font-size: 1.6rem; }
+.class-code:fullscreen .qr-box svg { width: min(46vw, 78vh); }
+.class-code:fullscreen .class-code-letters { font-size: 8vw; }
+.class-code:fullscreen .no-fullscreen { display: none; }
+.map { height: 280px; border-radius: 10px; background: #e9eef4; z-index: 0; }
+.field .card-head { margin: 0; }
 .scanner { display: grid; gap: 14px; justify-items: center; }
 /* Show the whole picture: that is also what gets read. */
 .scanner video { width: 100%; max-height: 56vh; object-fit: contain; border-radius: 10px; background: #0b1a2b; }
 .scanner > div { width: 100%; }
-.scan-result { display: grid; gap: 2px; padding: 14px 18px; border-radius: 10px; }
-.scan-result strong { font-size: 1.25rem; }
-.scan-result.present { color: var(--teal); background: var(--teal-soft); }
-.scan-result.flagged { color: var(--amber); background: var(--amber-soft); }
-.scan-result.rejected { color: var(--red); background: var(--red-soft); }
 
 /* Phones: the tabs move to the bottom, within reach of a thumb. */
 @media (max-width: 700px) {

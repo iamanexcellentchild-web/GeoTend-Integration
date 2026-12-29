@@ -20,8 +20,8 @@ export default defineConfig({
         // they are private and phones get shared.
         globPatterns: ['**/*.{js,css,html,svg}', '**/*-latin-wght-*.woff2'],
         navigateFallbackDenylist: [/^\/(api|admin|static)\//],
-        // Scanning needs a connection, so only lecturers who scan download it.
-        globIgnores: ['**/QrScanner*', '**/qr-scanner*'],
+        // Scanning and the map need a connection, so they download only when opened.
+        globIgnores: ['**/QrScanner*', '**/qr-scanner*', '**/ClassMap*'],
         cleanupOutdatedCaches: true,
       },
       includeManifestIcons: false,

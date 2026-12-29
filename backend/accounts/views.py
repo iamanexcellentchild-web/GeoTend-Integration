@@ -9,7 +9,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.throttles import AuthIPThrottle, CodeEmailThrottle, LoginEmailThrottle, MailEmailThrottle
 
-from .cookies import HasAppHeader, clear_refresh_cookie, login_response, set_refresh_cookie
 from .models import EmailCode, User
 from .serializers import (
     EmailSerializer,
@@ -22,7 +21,7 @@ from .serializers import (
     clean_new_password,
 )
 from .services import end_all_logins, send_code, use_code
-from .tokens import rotate
+from .tokens import HasAppHeader, clear_refresh_cookie, login_response, rotate, set_refresh_cookie
 
 BAD_LOGIN = 'Incorrect email or password.'
 BAD_CODE = 'That code is wrong or has expired. Request a new one if you need it.'

@@ -19,38 +19,25 @@ class FiniteFloatField(serializers.FloatField):
 class LocationSerializer(serializers.Serializer):
     latitude = FiniteFloatField(min_value=-90, max_value=90)
     longitude = FiniteFloatField(min_value=-180, max_value=180)
+
+
+class JoinSessionSerializer(LocationSerializer):
     accuracy = FiniteFloatField(min_value=0)
-
-
-class CheckInLocationSerializer(LocationSerializer):
-    device_id = serializers.RegexField(r'^[A-Za-z0-9-]{16,64}$')
-
-
-class JoinSessionSerializer(CheckInLocationSerializer):
     code = serializers.CharField(max_length=10)
+    device_id = serializers.RegexField(r'^[A-Za-z0-9-]{16,64}$')
 
     def validate_code(self, value):
         return value.upper().replace(' ', '')
 
 
 class CreateSessionSerializer(LocationSerializer):
+    """The location is where the lecturer put the class on the map."""
+
     course_id = serializers.IntegerField()
     radius_m = FiniteFloatField(
         min_value=settings.SESSION_MIN_RADIUS_M, max_value=settings.SESSION_MAX_RADIUS_M, default=50
     )
     duration_minutes = serializers.IntegerField(min_value=5, max_value=settings.SESSION_MAX_MINUTES, default=60)
-
-    def validate_accuracy(self, value):
-        if value > settings.FLAG_ACCURACY_M:
-            raise serializers.ValidationError(
-                f'Your location is only accurate to {round(value)} m. '
-                'Use a phone with GPS on, or move near a window, and try again.'
-            )
-        return value
-
-
-class ScanSerializer(serializers.Serializer):
-    qr_token = serializers.CharField(max_length=300)
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -81,4 +68,4 @@ class StudentSessionSerializer(serializers.ModelSerializer):
 
 class TeacherSessionSerializer(StudentSessionSerializer):
     class Meta(StudentSessionSerializer.Meta):
-        fields = [*StudentSessionSerializer.Meta.fields, 'code', 'radius_m', 'end_time']
+        fields = [*StudentSessionSerializer.Meta.fields, 'code', 'code_changes_at', 'radius_m', 'end_time']

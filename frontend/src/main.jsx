@@ -12,6 +12,7 @@ import './index.css';
 // Not needed for the first screen, so it downloads just after.
 const Toaster = lazy(() => import('sonner').then((module) => ({ default: module.Toaster })));
 
+if (import.meta.env.MODE === 'demo') await import('./demo');
 removeLegacyData();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

@@ -49,6 +49,10 @@ class User(AbstractUser):
         )
 
     @property
+    def profile_complete(self):
+        return bool(self.first_name and self.matric_or_staff_id)
+
+    @property
     def display_name(self):
         return self.get_full_name() or self.email
 

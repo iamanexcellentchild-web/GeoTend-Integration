@@ -11,13 +11,14 @@ tidy.
 | Guessing an email code | Stored as a keyed hash, 15-minute life, 5 tries | `accounts/models.py` |
 | Signing up with someone else's email | Verifying needs the code and the sign-up password | `accounts/views.py` |
 | Pretending to be a lecturer | No powers until an admin approves the account | `core/permissions.py` |
-| Stolen login tokens | Access token only in memory; refresh token in an HttpOnly cookie, used once (it can be retried for 60 s if the reply was lost) | `accounts/cookies.py`, `accounts/tokens.py` |
-| Requests forged by other sites | SameSite cookie, required custom header, no CORS | `accounts/cookies.py` |
+| Stolen login tokens | Access token only in memory; refresh token in an HttpOnly cookie, used once (it can be retried for 60 s if the reply was lost) | `accounts/tokens.py` |
+| Requests forged by other sites | SameSite cookie, required custom header, no CORS | `accounts/tokens.py` |
 | Password guessing | Rate limits per email | `core/throttles.py` |
 | Reading other people's data | Lists are filtered to the user's own courses; anything else is a 404 | `courses/access.py` |
-| Checking in from elsewhere | Location required and checked on the server for every QR code | `attendance/services/checkin.py` |
-| Sharing a screenshot of a code | Signed code that expires after 30 seconds and works once | `attendance/services/qr.py` |
-| One phone for several students | Flagged for review, as are weak GPS and impossible travel | `attendance/services/risk.py` |
+| Checking in from elsewhere | Location required and checked on the server for every check-in | `attendance/services/checkin.py` |
+| Passing the class code to a friend | It changes every 30 minutes, the old one stops working, and location is still checked | `attendance/services/checkin.py` |
+| Guessing the class code | 20 tries a minute per student | `core/throttles.py` |
+| One phone for several students | Flagged for review, as are weak GPS and impossible travel | `attendance/services/location.py` |
 | Quietly changing attendance | A reason is required and written to the audit log | `core/audit.py` |
 | Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |
 | Formulas hidden in CSV files | Risky cells are turned into plain text | `attendance/services/reports.py` |
@@ -26,10 +27,12 @@ tidy.
 
 ## What it cannot stop
 
-A website cannot prove where a phone is. Someone could fake their GPS and send
-a live code to a friend in the room. The 30-second limit makes that awkward,
-but the real defence is the lecturer comparing the name on screen with the
-person in front of them.
+A website cannot prove where a phone is. Someone who gets the current class
+code from a friend and also fakes their GPS could be marked present. The
+lecturer can look through the list and reject anyone who is not in the room.
+
+The map on the start-session page loads its pictures from OpenStreetMap, which
+can see the area a lecturer is viewing. Nothing about students is sent there.
 
 Device ids live in browser storage, so a determined student can reset theirs.
 VPN use is not detected.

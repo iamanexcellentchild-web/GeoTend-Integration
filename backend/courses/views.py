@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import audit
-from core.permissions import IsApprovedTeacher, IsStudent, RoleByMethodMixin
+from core.permissions import IsApprovedTeacher, IsCompleteStudent, RoleByMethodMixin
 
 from .access import owned_course, visible_courses
 from .models import Course, Enrollment
@@ -30,7 +30,7 @@ class CourseListView(RoleByMethodMixin, APIView):
 
 
 class EnrolView(APIView):
-    permission_classes = [IsStudent]
+    permission_classes = [IsCompleteStudent]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'enrol'
 

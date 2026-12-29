@@ -1,18 +1,18 @@
 # GeoTend
 
-University attendance that is hard to fake. A student proves they are in the
-room with their phone's location, then shows a QR code that changes every few
-seconds. The lecturer scans it and sees who it belongs to.
+University attendance that is hard to fake. The lecturer shows a class code
+that changes every 30 minutes. Students scan or type it, and their phone's
+location proves they are in the room.
 
 Built by The Game Changers.
 
 ## How a class works
 
-1. The lecturer starts a session in the classroom and shares the join code.
-2. Each enrolled student enters the code. The server checks their location.
-3. The student's phone shows a QR code that is valid for 30 seconds.
-4. The lecturer scans it and checks that the name matches the person.
-5. When the session ends, everyone who was not scanned is marked absent.
+1. The lecturer starts a session and puts a pin on the map where the class is.
+2. The class code is shown as a QR code and as text, for rooms with no projector.
+3. Students scan or type it. The server checks the code and their location.
+4. They are marked present at once. Doubtful check-ins are flagged for review.
+5. When the session ends, everyone who did not check in is marked absent.
 
 Lecturers also get analytics, CSV export, announcements and file sharing.
 
@@ -38,6 +38,9 @@ npm install
 npm run dev
 ```
 
+To look at the pages without the backend, run `npm run demo` in `frontend`. It
+uses made-up data.
+
 Verification codes are printed in terminal 1. Approve lecturers at
 <http://localhost:3000/admin/>. [docs/SETUP.md](docs/SETUP.md) covers phones,
 email, tests and deployment.
@@ -55,4 +58,4 @@ email, tests and deployment.
 | `frontend/src/features` | Pages, grouped by feature |
 | `frontend/src/components` | Shared pieces: cards, rows, form fields, menus, icons and badges |
 | `frontend/src/lib` | API client, data loading, location, offline storage |
-| `docs` | [Setup](docs/SETUP.md), [API](docs/API.md), [security](docs/SECURITY.md), [offline](docs/OFFLINE_SUPPORT.md), [PRD](docs/PRD.md) |
+| `docs` | [Setup](docs/SETUP.md), [API](docs/API.md), [security](docs/SECURITY.md), [PRD](docs/PRD.md) |

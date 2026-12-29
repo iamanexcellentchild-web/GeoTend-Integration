@@ -15,10 +15,7 @@ def require(name):
 
 DEBUG = False
 SECRET_KEY = require('SECRET_KEY')
-QR_SIGNING_KEY = require('QR_SIGNING_KEY')
 require('DATABASE_URL')
-if SECRET_KEY == QR_SIGNING_KEY:
-    raise ImproperlyConfigured('SECRET_KEY and QR_SIGNING_KEY must be different.')
 if SECRET_KEY.startswith('django-insecure-') or len(SECRET_KEY) < 40:
     raise ImproperlyConfigured('SECRET_KEY must be a new random value of at least 40 characters.')
 

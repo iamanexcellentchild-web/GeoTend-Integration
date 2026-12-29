@@ -34,7 +34,7 @@ def roster(session):
     rows = []
     for student_id, student in students.items():
         record = records.get(student_id)
-        status = record.status if record else 'absent'
+        status = record.status if record else Status.PENDING
         if closed_at and status == Status.PENDING:
             status = 'absent'
         rows.append({

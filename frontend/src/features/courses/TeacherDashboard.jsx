@@ -18,7 +18,7 @@ export default function TeacherDashboard() {
 
   return (
     <>
-      <PageHead title={`Hello, ${user.first_name || user.display_name}`} text="Start a session, then scan each student's code as they arrive.">
+      <PageHead title={`Hello, ${user.first_name || user.display_name}`} text="Start a session and show the code. Students check themselves in.">
         <Link className="btn primary" to="/teacher/session/new"><CirclePlus size={18} aria-hidden="true" />Start session</Link>
       </PageHead>
       <div className="columns">

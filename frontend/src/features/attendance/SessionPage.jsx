@@ -1,23 +1,19 @@
-import { CircleStop, Download, MapPin, ScanLine, Users, X } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { CircleStop, Download, MapPin, Users } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useConfirm } from '../../components/Confirm';
-import { Card, CodeBox, PageHead } from '../../components/Layouts';
-import { Button, ErrorText, Loaded, Spinner, statusLabel } from '../../components/Status';
+import { Card, PageHead } from '../../components/Layouts';
+import { Button, ErrorText, Loaded, statusLabel } from '../../components/Status';
 import { endSession, exportSession, getSession } from '../../lib/api';
 import { formatDateTime, formatTime } from '../../lib/format';
 import { useAction } from '../../lib/useAction';
 import { refresh, useLoad } from '../../lib/useLoad';
+import ClassCode from './ClassCode';
 import Roster from './Roster';
-
-// The camera reader is large, so it is downloaded only when opened.
-const QrScanner = lazy(() => import('./QrScanner'));
 
 /** One page for a session: live while it is open, a report once it has ended. */
 export default function SessionPage() {
   const { id } = useParams();
   const confirm = useConfirm();
-  const [scanning, setScanning] = useState(false);
   const page = useLoad(['session', id], () => getSession(id), {
     interval: (query) => (query.state.data?.session.is_open === false ? false : 5_000),
   });
@@ -26,7 +22,6 @@ export default function SessionPage() {
   const end = useAction(async () => {
     if (!(await confirm({ title: 'End this session?', text: 'Students will no longer be able to check in.', action: 'End session' }))) return;
     await endSession(id);
-    setScanning(false);
     refresh('sessions');
     await reload();
   });
@@ -40,13 +35,12 @@ export default function SessionPage() {
     <>
       <PageHead title={session.course_code} text={formatDateTime(session.start_time)} back="/teacher/dashboard">
         {isOpen ? (
-          <>
-            <Button icon={scanning ? X : ScanLine} onClick={() => setScanning(!scanning)}>{scanning ? 'Close scanner' : 'Scan students'}</Button>
-            <Button kind="secondary" icon={CircleStop} busy={end.busy} onClick={end.run}>End session</Button>
-          </>
+          <Button kind="secondary" icon={CircleStop} busy={end.busy} onClick={end.run}>End session</Button>
         ) : <Button icon={Download} busy={save.busy} onClick={() => save.run(session)}>Export CSV</Button>}
       </PageHead>
       <ErrorText>{end.error || save.error}</ErrorText>
+
+      {isOpen && <ClassCode session={session} />}
 
       <Card className="session-top">
         <div className="progress">
@@ -57,7 +51,7 @@ export default function SessionPage() {
             {isOpen ? `Within ${session.radius_m} m · closes at ${formatTime(session.expires_at)}` : 'This session has ended'}
           </p>
         </div>
-        {isOpen ? <CodeBox label="Join code" code={session.code} /> : (
+        {!isOpen && (
           <dl className="totals">
             {['present', 'flagged', 'rejected', 'absent'].map((status) => (
               <div key={status}><dt>{statusLabel(status)}</dt><dd>{summary[status]}</dd></div>
@@ -66,14 +60,6 @@ export default function SessionPage() {
           </dl>
         )}
       </Card>
-
-      {scanning && isOpen && (
-        <Card>
-          <Suspense fallback={<p className="center muted"><Spinner /> Opening camera…</p>}>
-            <QrScanner sessionId={id} onScanned={reload} />
-          </Suspense>
-        </Card>
-      )}
 
       <Card title="Students" icon={Users}>
         <Loaded result={{ ...page, data: students }} empty="No students are enrolled in this course.">

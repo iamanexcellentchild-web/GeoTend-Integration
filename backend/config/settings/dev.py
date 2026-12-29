@@ -7,7 +7,6 @@ from .base import env_list, os
 
 DEBUG = True
 SECRET_KEY = os.environ.get('SECRET_KEY') or 'local-development-only-secret-key-not-for-production'
-QR_SIGNING_KEY = os.environ.get('QR_SIGNING_KEY') or 'local-development-only-qr-key-not-for-production'
 
 # Temporary HTTPS tunnels for phone testing are added through ALLOWED_HOSTS.
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver', *env_list('ALLOWED_HOSTS')]

@@ -49,7 +49,7 @@ const STATUS = {
   present: ['Present', CircleCheck],
   flagged: ['Needs review', TriangleAlert],
   rejected: ['Rejected', CircleX],
-  pending: ['Not scanned', CircleDashed],
+  pending: ['Not checked in', CircleDashed],
   absent: ['Absent', CircleX],
 };
 

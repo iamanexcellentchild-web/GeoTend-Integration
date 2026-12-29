@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
@@ -9,21 +8,19 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import audit
-from core.permissions import IsApprovedTeacher, IsStudent, RoleByMethodMixin
+from core.permissions import IsApprovedTeacher, IsCompleteStudent, IsStudent, RoleByMethodMixin
 from courses.access import owned_course, visible_courses
 
 from .models import AttendanceRecord, Session
 from .serializers import (
-    CheckInLocationSerializer,
     CreateSessionSerializer,
     JoinSessionSerializer,
     ManualMarkSerializer,
     ReviewSerializer,
-    ScanSerializer,
     StudentSessionSerializer,
     TeacherSessionSerializer,
 )
-from .services import checkin, qr, reports
+from .services import checkin, reports
 
 
 class CheckInMixin:
@@ -62,7 +59,6 @@ class SessionListView(RoleByMethodMixin, CheckInMixin, APIView):
 
     def post(self, request):
         data = self.read(CreateSessionSerializer)
-        data.pop('accuracy')
         course = owned_course(request.user, data.pop('course_id'))
         session = checkin.start_session(course, **data)
         return Response(TeacherSessionSerializer(session).data, status=status.HTTP_201_CREATED)
@@ -72,7 +68,7 @@ class SessionDetailView(TeacherSessionView):
     """Everything the lecturer's session page shows, in one request."""
 
     def get(self, request, session_id):
-        session = self.get_session(session_id)
+        session = checkin.refresh_code(self.get_session(session_id))
         students = reports.roster(session)
         return Response({
             'session': TeacherSessionSerializer(session).data,
@@ -110,12 +106,6 @@ def marked_response(record):
     })
 
 
-class SessionScanView(TeacherSessionView):
-    def post(self, request, session_id):
-        data = self.read(ScanSerializer)
-        return marked_response(checkin.scan(self.get_session(session_id), data['qr_token']))
-
-
 class ManualMarkView(TeacherSessionView):
     def post(self, request, session_id):
         data = self.read(ManualMarkSerializer)
@@ -135,54 +125,16 @@ class RecordReviewView(CheckInMixin, APIView):
         return marked_response(checkin.review(record, lecturer=request.user, **data))
 
 
-def qr_response(record):
-    pending = record.status == AttendanceRecord.Status.PENDING
-    response = Response({
-        'session': StudentSessionSerializer(record.session).data,
-        'status': record.status,
-        'qr_token': qr.issue(record) if pending else None,
-        'expires_in': settings.QR_TOKEN_TTL_SECONDS,
-    })
-    response['Cache-Control'] = 'no-store'
-    return response
-
-
 class SessionJoinView(CheckInMixin, APIView):
-    permission_classes = [IsStudent]
+    """A student checks in with the class code and their location."""
+
+    permission_classes = [IsCompleteStudent]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'join'
 
     def post(self, request):
-        data = self.read(JoinSessionSerializer)
-        session = Session.objects.open().filter(code=data.pop('code')).select_related('course').first()
-        if session is None:
-            raise checkin.CheckInError('No open session uses that code.', 404)
-        return qr_response(checkin.verify_location(session, request.user, **data))
-
-
-class StudentCheckInView(CheckInMixin, APIView):
-    """GET: has the lecturer scanned me yet? POST: new location, new QR."""
-
-    permission_classes = [IsStudent]
-    throttle_scope = 'qr'
-
-    def get_throttles(self):
-        return [ScopedRateThrottle()] if self.request.method == 'POST' else []
-
-    def get_record(self, session_id):
-        # A record exists only after joining with the code.
-        return get_object_or_404(
-            AttendanceRecord.objects.select_related('session__course'),
-            session_id=session_id, student=self.request.user,
-        )
-
-    def get(self, request, session_id):
-        record = self.get_record(session_id)
-        return Response({'status': record.status, 'is_open': record.session.is_open})
-
-    def post(self, request, session_id):
-        data = self.read(CheckInLocationSerializer)
-        return qr_response(checkin.verify_location(self.get_record(session_id).session, request.user, **data))
+        record = checkin.check_in(request.user, **self.read(JoinSessionSerializer))
+        return Response({'session': StudentSessionSerializer(record.session).data, 'status': record.status})
 
 
 class AttendanceHistoryView(APIView):

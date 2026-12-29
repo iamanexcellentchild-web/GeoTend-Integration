@@ -27,12 +27,9 @@ export const getSession = (id) => api(`/attendance/sessions/${id}/`);
 export const createSession = (data) => post('/attendance/sessions/', data);
 export const endSession = (id) => post(`/attendance/sessions/${id}/end/`);
 export const exportSession = (id, name) => download(`/attendance/sessions/${id}/export/`, name);
-export const scanStudent = (id, qrToken) => post(`/attendance/sessions/${id}/scan/`, { qr_token: qrToken });
 export const markManually = (id, data) => post(`/attendance/sessions/${id}/mark/`, data);
 export const reviewRecord = (recordId, data) => post(`/attendance/records/${recordId}/review/`, data);
 export const joinSession = (data) => post('/attendance/sessions/join/', data);
-export const renewQr = (id, data) => post(`/attendance/sessions/${id}/check-in/`, data);
-export const getMyCheckIn = (id) => api(`/attendance/sessions/${id}/check-in/`);
 export const getHistory = () => api('/attendance/history/');
 
 // Announcements and files

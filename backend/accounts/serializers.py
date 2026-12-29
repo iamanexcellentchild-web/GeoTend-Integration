@@ -36,12 +36,13 @@ class IdNumberField(serializers.CharField):
 
 class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.CharField(read_only=True)
+    profile_complete = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
         fields = [
             'id', 'email', 'role', 'teacher_status', 'matric_or_staff_id',
-            'is_email_verified', 'first_name', 'last_name', 'display_name',
+            'is_email_verified', 'first_name', 'last_name', 'display_name', 'profile_complete',
         ]
 
 

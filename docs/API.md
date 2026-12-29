@@ -29,23 +29,23 @@ the path is marked public. Errors look like `{"detail": "..."}` or
 
 ## Attendance: `/attendance`
 
-A location is `latitude`, `longitude` and `accuracy` in metres. Students also
-send `device_id`.
+A location is `latitude` and `longitude`. Students also send `accuracy` in
+metres and `device_id`.
 
 | Method and path | Who | Purpose |
 |---|---|---|
 | GET `/sessions/` | Both | Lecturer: own sessions. Student: open ones |
 | POST `/sessions/` | Lecturer | `course_id`, location, `radius_m`, `duration_minutes` |
-| POST `/sessions/join/` | Student | `code` and location; returns `qr_token` |
-| POST `/sessions/<id>/check-in/` | Student | New location, new `qr_token` |
-| GET `/sessions/<id>/check-in/` | Student | Own status |
-| POST `/sessions/<id>/scan/` | Lecturer | `qr_token`; returns the student |
+| POST `/sessions/join/` | Student | `code` and location; marks the student present |
 | POST `/sessions/<id>/mark/` | Lecturer | `student_id`, `reason` |
 | POST `/records/<id>/review/` | Lecturer | `decision` (`present` or `rejected`), `reason` |
 | POST `/sessions/<id>/end/` | Lecturer | Close the session |
 | GET `/sessions/<id>/` | Lecturer | `session`, `summary` totals and `students` |
 | GET `/sessions/<id>/export/` | Lecturer | CSV file |
 | GET `/history/` | Student | Own attendance, including absences |
+
+The class code changes every 30 minutes, at `code_changes_at`. The QR code is a
+link to `/student/join?code=<code>`.
 
 ## Announcements and files
 

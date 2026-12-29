@@ -150,7 +150,6 @@ REST_FRAMEWORK = {
         'mail_email': '10/hour',
         'enrol': '20/min',
         'join': '20/min',
-        'qr': '30/min',
         'upload': '30/hour',
     },
     'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
@@ -179,7 +178,7 @@ EMAIL_CODE_MAX_ATTEMPTS = 5
 EMAIL_CODE_RESEND_WAIT = timedelta(seconds=60)
 
 # Attendance
-QR_TOKEN_TTL_SECONDS = 30
+SESSION_CODE_MINUTES = 30
 SESSION_MIN_RADIUS_M = 20
 SESSION_MAX_RADIUS_M = 300
 SESSION_MAX_MINUTES = 240
@@ -209,7 +208,7 @@ CONTENT_SECURITY_POLICY = {
         'default-src': [SELF],
         'script-src': [SELF],
         'style-src': [SELF, "'unsafe-inline'"],
-        'img-src': [SELF, 'data:', 'blob:'],
+        'img-src': [SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org'],  # the class map
         'media-src': [SELF, 'blob:'],
         'worker-src': [SELF, 'blob:'],
         'connect-src': [SELF],

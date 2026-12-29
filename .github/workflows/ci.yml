@@ -37,7 +37,6 @@ jobs:
       - name: Check production settings
         run: |
           export SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(64))")
-          export QR_SIGNING_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(64))")
           python manage.py check --deploy --fail-level WARNING
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod

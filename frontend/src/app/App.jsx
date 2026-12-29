@@ -17,7 +17,6 @@ const TeacherDashboard = lazy(() => import('../features/courses/TeacherDashboard
 const SessionCreate = lazy(() => import('../features/attendance/SessionCreate'));
 const SessionPage = lazy(() => import('../features/attendance/SessionPage'));
 const StudentJoin = lazy(() => import('../features/attendance/StudentJoin'));
-const StudentCheckin = lazy(() => import('../features/attendance/StudentCheckin'));
 const StudentHistory = lazy(() => import('../features/attendance/StudentHistory'));
 
 const Only = ({ role }) => <RequireAuth role={role}><Outlet /></RequireAuth>;
@@ -62,8 +61,7 @@ export default function App() {
                 <Route path="dashboard" element={<StudentDashboard />} />
                 <Route path="course/:id" element={<CoursePage />} />
                 <Route path="join" element={<StudentJoin />} />
-                <Route path="session/:id/checkin" element={<StudentCheckin />} />
-                <Route path="history" element={<StudentHistory />} />
+                  <Route path="history" element={<StudentHistory />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

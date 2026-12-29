@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -20,6 +22,7 @@ class Session(models.Model):
     longitude = models.FloatField()
     radius_m = models.FloatField(default=50)
     code = models.CharField(max_length=10)
+    code_changed_at = models.DateTimeField(default=timezone.now)
     start_time = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     end_time = models.DateTimeField(null=True, blank=True)
@@ -40,6 +43,10 @@ class Session(models.Model):
         return self.status == self.Status.ACTIVE and self.expires_at > timezone.now()
 
     @property
+    def code_changes_at(self):
+        return self.code_changed_at + timedelta(minutes=settings.SESSION_CODE_MINUTES)
+
+    @property
     def closed_at(self):
         """When check-in stopped, or None while it is still open."""
         return None if self.is_open else (self.end_time or self.expires_at)
@@ -50,13 +57,13 @@ class Session(models.Model):
 
 class AttendanceRecord(models.Model):
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Pending'
+        PENDING = 'pending', 'Not checked in'
         PRESENT = 'present', 'Present'
         FLAGGED = 'flagged', 'Flagged'
         REJECTED = 'rejected', 'Rejected'
 
     class Method(models.TextChoices):
-        QR = 'qr', 'QR scan'
+        QR = 'qr', 'Class code'
         MANUAL = 'manual', 'Marked by lecturer'
 
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='attendance_records')
