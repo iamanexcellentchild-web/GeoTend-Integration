@@ -1,65 +1,84 @@
+import math
+
+from django.conf import settings
 from rest_framework import serializers
-from .models import Session, AttendanceRecord, Announcement
+
+from .models import AttendanceRecord, Session
 
 
-class RequestQRSerializer(serializers.Serializer):
-    session_id = serializers.IntegerField()
-    latitude = serializers.FloatField()
-    longitude = serializers.FloatField()
+class FiniteFloatField(serializers.FloatField):
+    """FloatField accepts the text "nan", which slips past min/max checks."""
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if not math.isfinite(value):
+            self.fail('invalid')
+        return value
+
+
+class LocationSerializer(serializers.Serializer):
+    latitude = FiniteFloatField(min_value=-90, max_value=90)
+    longitude = FiniteFloatField(min_value=-180, max_value=180)
+    accuracy = FiniteFloatField(min_value=0)
+
+
+class CheckInLocationSerializer(LocationSerializer):
+    device_id = serializers.RegexField(r'^[A-Za-z0-9-]{16,64}$')
+
+
+class JoinSessionSerializer(CheckInLocationSerializer):
+    code = serializers.CharField(max_length=10)
+
+    def validate_code(self, value):
+        return value.upper().replace(' ', '')
+
+
+class CreateSessionSerializer(LocationSerializer):
+    course_id = serializers.IntegerField()
+    radius_m = FiniteFloatField(
+        min_value=settings.SESSION_MIN_RADIUS_M, max_value=settings.SESSION_MAX_RADIUS_M, default=50
+    )
+    duration_minutes = serializers.IntegerField(min_value=5, max_value=settings.SESSION_MAX_MINUTES, default=60)
+
+    def validate_accuracy(self, value):
+        if value > settings.FLAG_ACCURACY_M:
+            raise serializers.ValidationError(
+                f'Your location is only accurate to {round(value)} m. '
+                'Use a phone with GPS on, or move near a window, and try again.'
+            )
+        return value
 
 
 class ScanSerializer(serializers.Serializer):
-    qr_token = serializers.CharField()
-    latitude = serializers.FloatField()
-    longitude = serializers.FloatField()
+    qr_token = serializers.CharField(max_length=300)
 
 
-class CreateSessionSerializer(serializers.Serializer):
-    course_code = serializers.CharField(max_length=20)
-    course_title = serializers.CharField(max_length=100, allow_blank=True, required=False)
-    latitude = serializers.FloatField()
-    longitude = serializers.FloatField()
-    radius_m = serializers.FloatField(required=False, default=40)
-    code = serializers.CharField(max_length=10)
+class ReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(min_length=3, max_length=300)
 
 
-class JoinSessionSerializer(serializers.Serializer):
-    code = serializers.CharField(max_length=10)
-    latitude = serializers.FloatField(required=False, allow_null=True)
-    longitude = serializers.FloatField(required=False, allow_null=True)
+class ManualMarkSerializer(ReasonSerializer):
+    student_id = serializers.IntegerField()
 
 
-class SessionSummarySerializer(serializers.ModelSerializer):
+class ReviewSerializer(ReasonSerializer):
+    decision = serializers.ChoiceField(
+        choices=[AttendanceRecord.Status.PRESENT, AttendanceRecord.Status.REJECTED]
+    )
+
+
+class StudentSessionSerializer(serializers.ModelSerializer):
+    """What students may see. Never add the join code or coordinates here."""
+
+    course_code = serializers.CharField(source='course.code')
+    course_title = serializers.CharField(source='course.title')
+    is_open = serializers.BooleanField()
+
     class Meta:
         model = Session
-        fields = ['id', 'course_code', 'course_title', 'code', 'latitude', 'longitude', 'radius_m', 'status', 'start_time', 'end_time']
+        fields = ['id', 'course_id', 'course_code', 'course_title', 'is_open', 'start_time', 'expires_at']
 
 
-class AttendeeSerializer(serializers.ModelSerializer):
-    name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = AttendanceRecord
-        fields = ['name', 'status', 'used_at', 'created_at']
-
-    def get_name(self, obj):
-        full_name = obj.student.get_full_name()
-        return full_name or obj.student.username
-
-
-class AnnouncementSerializer(serializers.ModelSerializer):
-    author_name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Announcement
-        fields = ['id', 'course_code', 'title', 'body', 'author_name', 'created_at']
-        read_only_fields = ['id', 'author_name', 'created_at']
-
-    def get_author_name(self, obj):
-        return obj.author.get_full_name() or obj.author.username
-
-
-class CreateAnnouncementSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Announcement
-        fields = ['course_code', 'title', 'body']
+class TeacherSessionSerializer(StudentSessionSerializer):
+    class Meta(StudentSessionSerializer.Meta):
+        fields = [*StudentSessionSerializer.Meta.fields, 'code', 'radius_m', 'end_time']

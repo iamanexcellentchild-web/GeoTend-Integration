@@ -1,26 +1,18 @@
 from django.urls import path
-from .views import (
-    AttendanceHistoryView,
-    RequestQRView,
-    ScanView,
-    SessionCreateView,
-    SessionJoinView,
-    SessionListView,
-    SessionEndView,
-    SessionAttendeesView,
-    SessionAnalyticsView,
-    AnnouncementListCreateView,
-)
+
+from . import views
 
 urlpatterns = [
-    path('request-qr/', RequestQRView.as_view(), name='request-qr'),
-    path('scan/', ScanView.as_view(), name='scan'),
-    path('sessions/create/', SessionCreateView.as_view(), name='create-session'),
-    path('sessions/', SessionListView.as_view(), name='session-list'),
-    path('sessions/join/', SessionJoinView.as_view(), name='join-session'),
-    path('sessions/<int:session_id>/end/', SessionEndView.as_view(), name='end-session'),
-    path('sessions/<int:session_id>/attendees/', SessionAttendeesView.as_view(), name='session-attendees'),
-    path('sessions/<int:session_id>/analytics/', SessionAnalyticsView.as_view(), name='session-analytics'),
-    path('announcements/', AnnouncementListCreateView.as_view(), name='announcements'),
-    path('history/', AttendanceHistoryView.as_view(), name='history'),
+    path('sessions/', views.SessionListView.as_view()),
+    path('sessions/join/', views.SessionJoinView.as_view()),
+    path('sessions/<int:session_id>/', views.SessionDetailView.as_view()),
+    path('sessions/<int:session_id>/end/', views.SessionEndView.as_view()),
+    path('sessions/<int:session_id>/scan/', views.SessionScanView.as_view()),
+    path('sessions/<int:session_id>/mark/', views.ManualMarkView.as_view()),
+    path('sessions/<int:session_id>/roster/', views.SessionRosterView.as_view()),
+    path('sessions/<int:session_id>/analytics/', views.SessionAnalyticsView.as_view()),
+    path('sessions/<int:session_id>/export/', views.SessionExportView.as_view()),
+    path('sessions/<int:session_id>/check-in/', views.StudentCheckInView.as_view()),
+    path('records/<int:record_id>/review/', views.RecordReviewView.as_view()),
+    path('history/', views.AttendanceHistoryView.as_view()),
 ]

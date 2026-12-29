@@ -1,292 +1,194 @@
-from rest_framework import permissions, status
-from rest_framework.views import APIView
+from django.conf import settings
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
+from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
-from django.db import transaction
-from django.utils import timezone
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
-from .models import Session, AttendanceRecord, Announcement
+from core import audit
+from core.permissions import IsApprovedTeacher, IsStudent, RoleByMethodMixin
+from courses.access import owned_course, visible_courses
+
+from .models import AttendanceRecord, Session
 from .serializers import (
+    CheckInLocationSerializer,
     CreateSessionSerializer,
     JoinSessionSerializer,
-    RequestQRSerializer,
+    ManualMarkSerializer,
+    ReviewSerializer,
     ScanSerializer,
-    SessionSummarySerializer,
-    AttendeeSerializer,
-    AnnouncementSerializer,
-    CreateAnnouncementSerializer,
+    StudentSessionSerializer,
+    TeacherSessionSerializer,
 )
-from .utils import generate_qr_token, verify_qr_token, haversine_distance
+from .services import checkin, qr, reports
 
 
-class SessionCreateView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+class CheckInMixin:
+    """Turns a CheckInError into the matching HTTP response."""
 
-    def post(self, request):
-        if request.user.role not in {'teacher', 'admin'}:
-            return Response({"detail": "Teacher access required"}, status=status.HTTP_403_FORBIDDEN)
+    def handle_exception(self, error):
+        if isinstance(error, checkin.CheckInError):
+            refusal = APIException(str(error))
+            refusal.status_code = error.status
+            error = refusal
+        return super().handle_exception(error)
 
-        serializer = CreateSessionSerializer(data=request.data)
+    def read(self, serializer_class):
+        serializer = serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        return dict(serializer.validated_data)
 
-        session = Session.objects.create(
-            course_code=data['course_code'],
-            course_title=data.get('course_title', ''),
-            lecturer=request.user,
-            latitude=data['latitude'],
-            longitude=data['longitude'],
-            radius_m=data.get('radius_m', 40),
-            code=data['code'],
-            status='active',
-        )
 
-        return Response(
-            {
-                "id": session.id,
-                "course_code": session.course_code,
-                "course_title": session.course_title,
-                "code": session.code,
-                "status": session.status,
-            },
-            status=status.HTTP_201_CREATED,
+class TeacherSessionView(CheckInMixin, APIView):
+    """Base for pages about one session, open only to its own lecturer."""
+
+    permission_classes = [IsApprovedTeacher]
+
+    def get_session(self, session_id):
+        return get_object_or_404(
+            Session.objects.select_related('course'), pk=session_id, course__lecturer=self.request.user
         )
 
 
-class SessionListView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
+class SessionListView(RoleByMethodMixin, CheckInMixin, APIView):
     def get(self, request):
-        if request.user.role in {'teacher', 'admin'}:
-            sessions = Session.objects.filter(lecturer=request.user).order_by('-start_time')
-        else:
-            sessions = Session.objects.filter(status='active').order_by('-start_time')
-
-        serializer = SessionSummarySerializer(sessions, many=True)
-        return Response(serializer.data)
-
-
-class SessionJoinView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+        sessions = Session.objects.filter(course__in=visible_courses(request.user)).select_related('course')
+        if request.user.is_approved_teacher:
+            return Response(TeacherSessionSerializer(sessions[:100], many=True).data)
+        return Response(StudentSessionSerializer(sessions.open(), many=True).data)
 
     def post(self, request):
-        if request.user.role != 'student':
-            return Response({"detail": "Student access required"}, status=status.HTTP_403_FORBIDDEN)
+        data = self.read(CreateSessionSerializer)
+        data.pop('accuracy')
+        course = owned_course(request.user, data.pop('course_id'))
+        session = checkin.start_session(course, **data)
+        return Response(TeacherSessionSerializer(session).data, status=status.HTTP_201_CREATED)
 
-        serializer = JoinSessionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
 
-        try:
-            session = Session.objects.get(code=data['code'], status='active')
-        except Session.DoesNotExist:
-            return Response({"detail": "Session not found or not active"}, status=status.HTTP_404_NOT_FOUND)
+class SessionDetailView(TeacherSessionView):
+    def get(self, request, session_id):
+        return Response(TeacherSessionSerializer(self.get_session(session_id)).data)
 
-        if data.get('latitude') is not None and data.get('longitude') is not None:
-            distance = haversine_distance(
-                data['latitude'], data['longitude'], session.latitude, session.longitude
-            )
-            if distance > session.radius_m:
-                return Response({"detail": "Outside geofence"}, status=status.HTTP_403_FORBIDDEN)
 
-        token = generate_qr_token(session.id, request.user.id)
-        record, _ = AttendanceRecord.objects.get_or_create(
-            session=session,
-            student=request.user,
-            defaults={'qr_token': token, 'status': 'pending'},
+class SessionEndView(TeacherSessionView):
+    def post(self, request, session_id):
+        session = checkin.end_session(self.get_session(session_id))
+        return Response(TeacherSessionSerializer(session).data)
+
+
+class SessionRosterView(TeacherSessionView):
+    def get(self, request, session_id):
+        return Response(reports.roster(self.get_session(session_id)))
+
+
+class SessionAnalyticsView(TeacherSessionView):
+    def get(self, request, session_id):
+        return Response(reports.analytics(self.get_session(session_id)))
+
+
+class SessionExportView(TeacherSessionView):
+    def get(self, request, session_id):
+        session = self.get_session(session_id)
+        audit.record(request.user, 'attendance_exported', session)
+        # The byte order mark makes Excel read accented names correctly.
+        response = HttpResponse('\ufeff' + reports.as_csv(session), content_type='text/csv; charset=utf-8')
+        name = f'{slugify(session.course.code)}-{session.start_time:%Y-%m-%d}'
+        response['Content-Disposition'] = f'attachment; filename="{name}.csv"'
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+def marked_response(record):
+    student = record.student
+    return Response({
+        'record_id': record.pk,
+        'name': student.display_name,
+        'matric_or_staff_id': student.matric_or_staff_id or '',
+        'status': record.status,
+        'flags': record.flags,
+    })
+
+
+class SessionScanView(TeacherSessionView):
+    def post(self, request, session_id):
+        data = self.read(ScanSerializer)
+        return marked_response(checkin.scan(self.get_session(session_id), data['qr_token']))
+
+
+class ManualMarkView(TeacherSessionView):
+    def post(self, request, session_id):
+        data = self.read(ManualMarkSerializer)
+        session = self.get_session(session_id)
+        student = get_object_or_404(session.course.students, pk=data['student_id'])
+        return marked_response(
+            checkin.mark_manually(session, student, lecturer=request.user, reason=data['reason'])
         )
-        if not record.qr_token:
-            record.qr_token = token
-            record.save(update_fields=['qr_token'])
 
-        return Response(
-            {
-                "detail": "Join successful",
-                "session": {
-                    "id": session.id,
-                    "course_code": session.course_code,
-                    "course_title": session.course_title,
-                    "code": session.code,
-                },
-                "qr_token": token,
-            }
+
+class RecordReviewView(CheckInMixin, APIView):
+    permission_classes = [IsApprovedTeacher]
+
+    def post(self, request, record_id):
+        data = self.read(ReviewSerializer)
+        record = get_object_or_404(AttendanceRecord, pk=record_id, session__course__lecturer=request.user)
+        return marked_response(checkin.review(record, lecturer=request.user, **data))
+
+
+def qr_response(record):
+    pending = record.status == AttendanceRecord.Status.PENDING
+    response = Response({
+        'session': StudentSessionSerializer(record.session).data,
+        'status': record.status,
+        'qr_token': qr.issue(record) if pending else None,
+        'expires_in': settings.QR_TOKEN_TTL_SECONDS,
+    })
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+class SessionJoinView(CheckInMixin, APIView):
+    permission_classes = [IsStudent]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'join'
+
+    def post(self, request):
+        data = self.read(JoinSessionSerializer)
+        session = Session.objects.open().filter(code=data.pop('code')).select_related('course').first()
+        if session is None:
+            raise checkin.CheckInError('No open session uses that code.', 404)
+        return qr_response(checkin.verify_location(session, request.user, **data))
+
+
+class StudentCheckInView(CheckInMixin, APIView):
+    """GET: has the lecturer scanned me yet? POST: new location, new QR."""
+
+    permission_classes = [IsStudent]
+    throttle_scope = 'qr'
+
+    def get_throttles(self):
+        return [ScopedRateThrottle()] if self.request.method == 'POST' else []
+
+    def get_record(self, session_id):
+        # A record exists only after joining with the code.
+        return get_object_or_404(
+            AttendanceRecord.objects.select_related('session__course'),
+            session_id=session_id, student=self.request.user,
         )
+
+    def get(self, request, session_id):
+        record = self.get_record(session_id)
+        return Response({'status': record.status, 'is_open': record.session.is_open})
+
+    def post(self, request, session_id):
+        data = self.read(CheckInLocationSerializer)
+        return qr_response(checkin.verify_location(self.get_record(session_id).session, request.user, **data))
 
 
 class AttendanceHistoryView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsStudent]
 
     def get(self, request):
-        records = AttendanceRecord.objects.filter(student=request.user).select_related('session').order_by('-created_at')
-        payload = []
-        for record in records:
-            payload.append(
-                {
-                    "session_code": record.session.code,
-                    "course_code": record.session.course_code,
-                    "course_title": record.session.course_title,
-                    "status": record.status,
-                    "used_at": record.used_at.isoformat() if record.used_at else None,
-                    "created_at": record.created_at.isoformat(),
-                }
-            )
-        return Response(payload)
-
-
-class SessionEndView(APIView):
-    """Backs the 'End session' button, which previously had no handler at all."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, session_id):
-        try:
-            session = Session.objects.get(id=session_id)
-        except Session.DoesNotExist:
-            return Response({"detail": "Session not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        if session.lecturer_id != request.user.id:
-            return Response({"detail": "Only the session's lecturer can end it"}, status=status.HTTP_403_FORBIDDEN)
-
-        if session.status == 'ended':
-            return Response({"detail": "Session already ended", "status": session.status})
-
-        session.status = 'ended'
-        session.end_time = timezone.now()
-        session.save(update_fields=['status', 'end_time'])
-        return Response({"detail": "Session ended", "status": session.status})
-
-
-class SessionAttendeesView(APIView):
-    """Real attendee list for the teacher's live-session view (was hardcoded mock data)."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, session_id):
-        try:
-            session = Session.objects.get(id=session_id)
-        except Session.DoesNotExist:
-            return Response({"detail": "Session not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        if session.lecturer_id != request.user.id:
-            return Response({"detail": "Only the session's lecturer can view attendees"}, status=status.HTTP_403_FORBIDDEN)
-
-        records = session.attendance_records.select_related('student').order_by('-created_at')
-        return Response(AttendeeSerializer(records, many=True).data)
-
-
-class SessionAnalyticsView(APIView):
-    """Real, computed analytics for a session (was hardcoded mock data, no endpoint existed)."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, session_id):
-        try:
-            session = Session.objects.get(id=session_id)
-        except Session.DoesNotExist:
-            return Response({"detail": "Session not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        if session.lecturer_id != request.user.id:
-            return Response({"detail": "Only the session's lecturer can view analytics"}, status=status.HTTP_403_FORBIDDEN)
-
-        records = session.attendance_records.all()
-        total = records.count()
-        present = records.filter(status='present').count()
-        rejected = records.filter(status='rejected').count()
-        pending = records.filter(status='pending').count()
-
-        return Response({
-            "session_id": session.id,
-            "course_code": session.course_code,
-            "status": session.status,
-            "total_joined": total,
-            "present": present,
-            "rejected": rejected,
-            "pending": pending,
-            "present_rate": round((present / total) * 100, 1) if total else 0,
-        })
-
-
-class AnnouncementListCreateView(APIView):
-    """Backs TeacherAnnouncements.jsx, which called /api/announcements — an endpoint that never existed."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request):
-        course_code = request.query_params.get('course_code')
-        announcements = Announcement.objects.all()
-        if course_code:
-            announcements = announcements.filter(course_code=course_code)
-        return Response(AnnouncementSerializer(announcements, many=True).data)
-
-    def post(self, request):
-        if request.user.role not in {'teacher', 'admin'}:
-            return Response({"detail": "Teacher access required"}, status=status.HTTP_403_FORBIDDEN)
-
-        serializer = CreateAnnouncementSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        announcement = Announcement.objects.create(author=request.user, **serializer.validated_data)
-        return Response(AnnouncementSerializer(announcement).data, status=status.HTTP_201_CREATED)
-
-
-class RequestQRView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request):
-        serializer = RequestQRSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        try:
-            session = Session.objects.get(id=data['session_id'], status='active')
-        except Session.DoesNotExist:
-            return Response({"detail": "Session not found or not active"}, status=status.HTTP_404_NOT_FOUND)
-
-        distance = haversine_distance(
-            data['latitude'], data['longitude'], session.latitude, session.longitude
-        )
-        if distance > session.radius_m:
-            return Response({"detail": "Outside geofence"}, status=status.HTTP_403_FORBIDDEN)
-
-        token = generate_qr_token(session.id, request.user.id)
-        return Response({"qr_token": token})
-
-
-class ScanView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    @transaction.atomic
-    def post(self, request):
-        serializer = ScanSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        try:
-            session_id, student_id = verify_qr_token(data['qr_token'])
-        except ValueError as e:
-            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-
-        if student_id != request.user.id:
-            return Response({"detail": "Token does not belong to this user"}, status=status.HTTP_403_FORBIDDEN)
-
-        session = Session.objects.select_for_update().get(id=session_id)
-
-        record, created = AttendanceRecord.objects.select_for_update().get_or_create(
-            session=session, student=request.user,
-            defaults={'qr_token': data['qr_token']}
-        )
-
-        if record.used:
-            return Response({"detail": "QR code already used"}, status=status.HTTP_400_BAD_REQUEST)
-
-        distance = haversine_distance(
-            data['latitude'], data['longitude'], session.latitude, session.longitude
-        )
-        if distance > session.radius_m:
-            record.status = 'rejected'
-            record.save()
-            return Response({"detail": "Outside geofence"}, status=status.HTTP_403_FORBIDDEN)
-
-        record.used = True
-        record.used_at = timezone.now()
-        record.latitude = data['latitude']
-        record.longitude = data['longitude']
-        record.distance_m = distance
-        record.status = 'present'
-        record.save()
-
-        return Response({"detail": "Attendance marked", "status": "present"})
+        return Response(reports.student_history(request.user))
