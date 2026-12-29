@@ -1,12 +1,21 @@
 # Python / Django
 __pycache__/
 *.pyc
-db.sqlite3
+.venv/
+*.sqlite3
+backend/media/
+backend/staticfiles/
+
+# Secrets
 .env
+.env.*
+!.env.example
 
 # Node / frontend
 node_modules/
-GeoTend/dist/
+dist/
 
-# Editor
+# Editor / OS
 .vscode/
+.idea/
+.DS_Store
