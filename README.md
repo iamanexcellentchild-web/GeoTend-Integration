@@ -53,5 +53,6 @@ email, tests and deployment.
 | `backend/communications` | Announcements and uploaded files |
 | `frontend/src/app` | Routes and login state |
 | `frontend/src/features` | Pages, grouped by feature |
-| `frontend/src/lib` | API client, location, offline storage |
+| `frontend/src/components` | Shared pieces: cards, rows, form fields, menus, icons and badges |
+| `frontend/src/lib` | API client, data loading, location, offline storage |
 | `docs` | [Setup](docs/SETUP.md), [API](docs/API.md), [security](docs/SECURITY.md), [offline](docs/OFFLINE_SUPPORT.md), [PRD](docs/PRD.md) |

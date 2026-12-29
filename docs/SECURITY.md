@@ -11,7 +11,7 @@ tidy.
 | Guessing an email code | Stored as a keyed hash, 15-minute life, 5 tries | `accounts/models.py` |
 | Signing up with someone else's email | Verifying needs the code and the sign-up password | `accounts/views.py` |
 | Pretending to be a lecturer | No powers until an admin approves the account | `core/permissions.py` |
-| Stolen login tokens | Access token only in memory; refresh token in an HttpOnly cookie, used once | `accounts/cookies.py` |
+| Stolen login tokens | Access token only in memory; refresh token in an HttpOnly cookie, used once (it can be retried for 60 s if the reply was lost) | `accounts/cookies.py`, `accounts/tokens.py` |
 | Requests forged by other sites | SameSite cookie, required custom header, no CORS | `accounts/cookies.py` |
 | Password guessing | Rate limits per email | `core/throttles.py` |
 | Reading other people's data | Lists are filtered to the user's own courses; anything else is a 404 | `courses/access.py` |
@@ -22,7 +22,7 @@ tidy.
 | Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |
 | Formulas hidden in CSV files | Risky cells are turned into plain text | `attendance/services/reports.py` |
 | Injected scripts and framing | Content Security Policy and related headers | `config/settings/base.py` |
-| Data left on shared devices | API responses never cached; saved pages cleared on logout | `frontend/public/service-worker.js` |
+| Data left on shared devices | API responses never cached; saved pages cleared on logout | `frontend/vite.config.js`, `frontend/src/lib/offlineStore.js` |
 
 ## What it cannot stop
 
