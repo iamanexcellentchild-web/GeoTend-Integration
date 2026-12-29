@@ -256,10 +256,10 @@ class CheatingTests(AttendanceTestCase):
         self.join(accuracy=9000)
         self.refused('impossible_travel')
 
-    def test_identical_location_is_flagged_for_review(self):
-        self.join(self.classmate, exact=True)
-        self.assertEqual(self.join(exact=True).json()['status'], 'flagged')
-        self.assertEqual(self.record().flags, ['copied_location'])
+    def test_classmates_can_share_exactly_the_same_location(self):
+        for student in (self.classmate, self.student):
+            self.assertEqual(self.join(student).json()['status'], 'present')
+        self.assertEqual(self.record().flags, [])
 
     def test_lecturer_can_overrule_a_rejection(self):
         phone = 'device-shared-phone'

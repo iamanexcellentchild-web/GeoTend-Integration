@@ -60,4 +60,4 @@ email, tests and deployment.
 | `frontend/src/features` | Pages, grouped by feature |
 | `frontend/src/components` | Shared pieces: cards, rows, form fields, menus, icons and badges |
 | `frontend/src/lib` | API client, data loading, location, offline storage |
-| `docs` | [Setup](docs/SETUP.md), [API](docs/API.md), [security](docs/SECURITY.md), [PRD](docs/PRD.md) |
+| `docs` | [Setup](docs/SETUP.md), [API](docs/API.md), [security](docs/SECURITY.md), [offline](docs/OFFLINE_SUPPORT.md), [frontend guide](docs/guide.txt), [installing the app](docs/INSTALL_APP.md), [PRD](docs/PRD.md) |

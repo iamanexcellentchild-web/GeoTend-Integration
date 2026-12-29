@@ -1,7 +1,5 @@
 """Shared helpers for the test suites."""
 
-import random
-
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from rest_framework.test import APIClient
@@ -56,8 +54,5 @@ class Fixtures:
         Session.objects.filter(pk=self.session.pk).update(expires_at=self.session.start_time)
 
 
-def location(place=CLASSROOM, accuracy=10, device='device-aaaaaaaaaaaaaaaa', exact=False, **extra):
-    """What a phone sends. Real ones never report quite the same spot twice."""
-    shift = 0 if exact else random.uniform(-1e-5, 1e-5)
-    return {'latitude': place['latitude'] + shift, 'longitude': place['longitude'],
-            'accuracy': accuracy, 'device_id': device, **extra}
+def location(place=CLASSROOM, accuracy=10, device='device-aaaaaaaaaaaaaaaa', **extra):
+    return {**place, 'accuracy': accuracy, 'device_id': device, **extra}

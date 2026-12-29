@@ -44,8 +44,8 @@ export default function SessionPage() {
 
       <Card className="session-top">
         <div className="progress">
-          <p><strong className="big">{summary.checked_in}</strong> of {summary.expected} checked in</p>
-          <progress max={summary.expected || 1} value={summary.checked_in} aria-label="Students checked in" />
+          <p><strong className="big">{summary.present}</strong> of {summary.expected} checked in</p>
+          <progress max={summary.expected || 1} value={summary.present} aria-label="Students checked in" />
           <p className="muted with-icon">
             <MapPin size={16} aria-hidden="true" />
             {isOpen ? `Within ${session.radius_m} m · closes at ${formatTime(session.expires_at)}` : 'This session has ended'}
@@ -53,7 +53,7 @@ export default function SessionPage() {
         </div>
         {!isOpen && (
           <dl className="totals">
-            {['present', 'flagged', 'rejected', 'absent'].map((status) => (
+            {['present', 'rejected', 'absent'].map((status) => (
               <div key={status}><dt>{statusLabel(status)}</dt><dd>{summary[status]}</dd></div>
             ))}
             <div><dt>Attendance rate</dt><dd>{summary.attendance_rate}%</dd></div>

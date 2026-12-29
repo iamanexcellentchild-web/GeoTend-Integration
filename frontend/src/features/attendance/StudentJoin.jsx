@@ -17,11 +17,12 @@ export default function StudentJoin() {
   const [query] = useSearchParams(); // the class QR code is a link to this page
   const [code, setCode] = useState((query.get('code') ?? '').toUpperCase());
   const [scanning, setScanning] = useState(false);
-  const [result, setResult] = useState(null);
+  const [session, setSession] = useState(null); // set once checked in
 
   const join = useAction(async (value) => {
     const position = await getCurrentPosition();
-    setResult(await joinSession({ code: value, device_id: getDeviceId(), tampered: isLocationReplaced(), ...position }));
+    const result = await joinSession({ code: value, device_id: getDeviceId(), tampered: isLocationReplaced(), ...position });
+    setSession(result.session);
     ['history', 'sessions'].forEach((key) => refresh(key));
   });
   const onScan = (value) => {
@@ -30,13 +31,13 @@ export default function StudentJoin() {
     join.run(value);
   };
 
-  if (result) {
+  if (session) {
     return (
       <section className="card narrow center" role="status">
         <span className="big-icon"><CircleCheck size={32} aria-hidden="true" /></span>
         <h1>You are checked in</h1>
         <p className="muted">
-          {result.session.course_code} · {result.status === 'flagged' ? 'Your lecturer will review this check-in.' : 'Your attendance has been recorded.'}
+          {session.course_code} · Your attendance has been recorded.
         </p>
         <Link className="btn primary" to="/student/history">View history</Link>
       </section>

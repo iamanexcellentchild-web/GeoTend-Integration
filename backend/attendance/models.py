@@ -59,7 +59,6 @@ class AttendanceRecord(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending', 'Not checked in'
         PRESENT = 'present', 'Present'
-        FLAGGED = 'flagged', 'Flagged'
         REJECTED = 'rejected', 'Rejected'
 
     class Method(models.TextChoices):

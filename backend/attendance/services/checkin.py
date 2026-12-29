@@ -104,7 +104,7 @@ def check_in(student, *, code, latitude, longitude, accuracy, device_id, tampere
             AttendanceRecord.objects.select_for_update(of=('self',))
             .select_related('session__course').get(session=session, student=student)
         )
-        if record.status in {Status.PRESENT, Status.FLAGGED}:
+        if record.status == Status.PRESENT:
             return record
         if record.decided_by_id:
             raise CheckInError('Your lecturer has already decided this attendance. Speak to them.', 403)
@@ -132,8 +132,8 @@ def _try_to_mark(record, latitude, longitude, accuracy, distance, device_id, tam
         if location.device_already_used(record):
             problem = location.SHARED_DEVICE
     if problem is None:
-        record.flags = [location.COPIED_LOCATION] if location.is_copied(record) else []
-        record.status = Status.FLAGGED if record.flags else Status.PRESENT
+        record.flags = []
+        record.status = Status.PRESENT
         record.method = AttendanceRecord.Method.QR
         record.marked_at = record.located_at
         try:

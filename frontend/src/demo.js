@@ -21,22 +21,22 @@ const session = (id, { code, title, id: courseId }, minutes, isOpen) => ({
 const sessions = [session(1, courses[0], 10, true), session(2, courses[1], 1500, false), session(3, courses[0], 10_000, false)];
 
 const students = [
-  ['Ada Okafor', 'present'], ['Tunde Bello', 'present'], ['Ngozi Eze', 'flagged'],
+  ['Ada Okafor', 'present'], ['Tunde Bello', 'present'], ['Ngozi Eze', 'rejected'],
   ['Musa Ibrahim', 'pending'], ['Kemi Alabi', 'rejected'], ['Chidi Obi', 'pending'],
 ].map(([name, status], index) => ({
   student_id: index + 1, id: index + 1, record_id: index + 1, name, matric_or_staff_id: `23040800${index + 1}`, department: ['Computer Engineering', 'Mathematics', 'Physics'][index % 3], status,
-  method: 'qr', marked_at: ['present', 'flagged'].includes(status) ? ago(9 - index) : null,
-  flags: { flagged: ['copied_location'], rejected: ['shared_device'] }[status] ?? [],
+  method: 'qr', marked_at: status === 'present' ? ago(9 - index) : null,
+  flags: status === 'rejected' ? [index % 2 ? 'low_gps_accuracy' : 'shared_device'] : [],
 }));
 
 function sessionPage(id) {
   const current = sessions.find((item) => item.id === id) ?? sessions[0];
   const rows = students.map((row) => (current.is_open || row.status !== 'pending' ? row : { ...row, status: 'absent' }));
   const count = (...statuses) => rows.filter((row) => statuses.includes(row.status)).length;
-  const summary = Object.fromEntries(['present', 'flagged', 'pending', 'rejected', 'absent'].map((name) => [name, count(name)]));
+  const summary = Object.fromEntries(['present', 'pending', 'rejected', 'absent'].map((name) => [name, count(name)]));
   return {
     session: current, students: rows,
-    summary: { ...summary, checked_in: count('present', 'flagged'), expected: rows.length, attendance_rate: Math.round((count('present', 'flagged') / rows.length) * 100) },
+    summary: { ...summary, expected: rows.length, attendance_rate: Math.round((count('present') / rows.length) * 100) },
   };
 }
 

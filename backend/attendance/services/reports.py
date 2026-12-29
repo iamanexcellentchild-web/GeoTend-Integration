@@ -12,7 +12,6 @@ from courses.models import Enrollment
 from ..models import AttendanceRecord, Session
 
 Status = AttendanceRecord.Status
-ATTENDED = {Status.PRESENT, Status.FLAGGED}
 
 
 def roster(session):
@@ -54,12 +53,10 @@ def roster(session):
 
 def summarise(rows):
     counts = Counter(row['status'] for row in rows)
-    attended = sum(counts[status] for status in ATTENDED)
     return {
-        **{status: counts[status] for status in ('present', 'flagged', 'pending', 'rejected', 'absent')},
-        'checked_in': attended,
+        **{status: counts[status] for status in ('present', 'pending', 'rejected', 'absent')},
         'expected': len(rows),
-        'attendance_rate': round(attended / len(rows) * 100, 1) if rows else 0,
+        'attendance_rate': round(counts['present'] / len(rows) * 100, 1) if rows else 0,
     }
 
 

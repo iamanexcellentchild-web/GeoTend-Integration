@@ -153,7 +153,6 @@ input:disabled { color: var(--muted); background: var(--page); }
   font-size: .8rem; font-weight: 650; white-space: nowrap; color: var(--muted); background: #edf1f6;
 }
 .badge.present { color: var(--teal); background: var(--teal-soft); }
-.badge.flagged { color: var(--amber); background: var(--amber-soft); }
 .badge.rejected, .badge.absent { color: var(--red); background: var(--red-soft); }
 .skeletons { display: grid; gap: 12px; padding: 8px 0; }
 .skeletons span { height: 44px; border-radius: 10px; background: #e9eef4; animation: pulse 1.2s ease-in-out infinite; }

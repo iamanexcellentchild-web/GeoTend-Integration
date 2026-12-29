@@ -19,7 +19,7 @@ tidy.
 | Passing the class code to a friend | It changes every 30 minutes, the old one stops working, and location is still checked | `attendance/services/checkin.py` |
 | Guessing the class code | 20 tries a minute per student | `core/throttles.py` |
 | One phone for several students | The second student is rejected; the database allows one check-in per phone in each session | `attendance/services/location.py` |
-| Fake GPS | Rejected when the browser's GPS was replaced, the location is impossibly exact, or the student was too far away moments ago. Two identical locations are flagged | `attendance/services/location.py` |
+| Fake GPS | Rejected when the browser's GPS was replaced, the location is impossibly exact, or the student was too far away moments ago. | `attendance/services/location.py` |
 | Map links reaching other servers | Only Google's own link addresses are ever contacted | `attendance/services/maps.py` |
 | Quietly changing attendance | A reason is required and written to the audit log | `core/audit.py` |
 | Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |

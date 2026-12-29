@@ -6,13 +6,13 @@ import { markManually, reviewRecord } from '../../lib/api';
 import { formatTime } from '../../lib/format';
 import { useAction } from '../../lib/useAction';
 
-const attended = (row) => ['present', 'flagged'].includes(row.status);
+const isPresent = (row) => row.status === 'present';
 
 const FILTERS = {
   All: () => true,
-  'Checked in': attended,
-  'Needs review': (row) => row.status === 'flagged',
-  'Not checked in': (row) => !attended(row),
+  Present: isPresent,
+  Rejected: (row) => row.status === 'rejected',
+  'Not checked in': (row) => ['pending', 'absent'].includes(row.status),
 };
 
 /** Everyone expected in a session, with approve, reject and manual marking. */
@@ -54,12 +54,9 @@ export default function Roster({ sessionId, rows, onChange }) {
             </div>
             <div className="row-end">
               <StatusBadge status={row.status} />
-              {row.status !== 'present' && (
-                <Button kind="secondary" small onClick={() => setEditing({ row, decision: 'present' })}>
-                  {row.status === 'flagged' ? 'Approve' : 'Mark present'}
-                </Button>
-              )}
-              {attended(row) && <Button kind="secondary" small onClick={() => setEditing({ row, decision: 'rejected' })}>Reject</Button>}
+              {isPresent(row)
+                ? <Button kind="secondary" small onClick={() => setEditing({ row, decision: 'rejected' })}>Reject</Button>
+                : <Button kind="secondary" small onClick={() => setEditing({ row, decision: 'present' })}>Mark present</Button>}
             </div>
             {editing?.row.student_id === row.student_id && (
               <DecisionForm key={editing.decision} sessionId={sessionId} {...editing} onClose={() => setEditing(null)} onSaved={onChange} />

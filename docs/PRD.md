@@ -136,7 +136,7 @@ A student scans or types the class code, confirms their presence through locatio
 - Reject attendance if the student is outside the permitted geofence
 - Generate a class code, shown as a QR code and as text, that changes every 30 minutes
 - Prevent duplicate attendance marking
-- Record attendance status as present, rejected, or flagged
+- Record attendance status as present, rejected or absent
 
 ### Communication Features
 - Allow lecturers to post announcements

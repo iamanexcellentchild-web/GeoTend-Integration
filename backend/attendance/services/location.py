@@ -23,7 +23,6 @@ FAKE_LOCATION = 'fake_location'
 IMPOSSIBLE_TRAVEL = 'impossible_travel'
 LOW_ACCURACY = 'low_gps_accuracy'
 SHARED_DEVICE = 'shared_device'
-COPIED_LOCATION = 'copied_location'
 
 # After these the student cannot simply try again; the lecturer has to decide.
 FINAL = {FAKE_LOCATION, IMPOSSIBLE_TRAVEL}
@@ -63,11 +62,4 @@ def others_in_session(record):
 def device_already_used(record):
     return others_in_session(record).filter(
         device_id=record.device_id, method=AttendanceRecord.Method.QR
-    ).exists()
-
-
-def is_copied(record):
-    """Two real phones do not report exactly the same position."""
-    return others_in_session(record).filter(
-        latitude=record.latitude, longitude=record.longitude, accuracy_m=record.accuracy_m
     ).exists()

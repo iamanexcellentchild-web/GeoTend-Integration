@@ -8,7 +8,7 @@ export default function StudentHistory() {
   const history = useLoad(['history'], getHistory, { saved: true });
   // Sessions still open are not counted until they are decided.
   const decided = history.data?.filter((row) => row.status !== 'pending') ?? [];
-  const attended = decided.filter((row) => ['present', 'flagged'].includes(row.status)).length;
+  const attended = decided.filter((row) => row.status === 'present').length;
 
   return (
     <>

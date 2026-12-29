@@ -1,6 +1,6 @@
 /** Small shared pieces for loading, error, empty and attendance states. */
 import {
-  CircleAlert, CircleCheck, CircleDashed, CircleX, CloudOff, Inbox, LoaderCircle, TriangleAlert,
+  CircleAlert, CircleCheck, CircleDashed, CircleX, CloudOff, Inbox, LoaderCircle,
 } from 'lucide-react';
 
 export const Spinner = ({ size = 18 }) => <LoaderCircle className="spin" size={size} aria-hidden="true" />;
@@ -47,7 +47,6 @@ export function Loaded({ result, empty, children }) {
 
 const STATUS = {
   present: ['Present', CircleCheck],
-  flagged: ['Needs review', TriangleAlert],
   rejected: ['Rejected', CircleX],
   pending: ['Not checked in', CircleDashed],
   absent: ['Absent', CircleX],
@@ -65,7 +64,6 @@ const FLAGS = {
   shared_device: 'Phone already used by another student',
   impossible_travel: 'Fake location: was too far away moments ago',
   fake_location: 'Fake location: GPS was replaced',
-  copied_location: 'Exactly the same location as another student',
 };
 
 export const flagText = (flags) => flags.map((flag) => FLAGS[flag] ?? flag).join(', ');
