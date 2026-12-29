@@ -30,6 +30,7 @@ CSRF_TRUSTED_ORIGINS = [f'https://{host}' for host in ALLOWED_HOSTS]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', True)
+SECURE_REDIRECT_EXEMPT = [r'^api/health/$']  # Render checks this over plain http
 SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', 60 * 60 * 24 * 30))
 # The preload and subdomain options are for whoever owns the parent domain,
 # which is not us on onrender.com.
