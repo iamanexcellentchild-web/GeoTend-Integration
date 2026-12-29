@@ -1,53 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { getCurrentUser, listAnnouncements } from '../utils/api';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../app/AuthProvider';
+import { listAnnouncements } from '../lib/api';
+import * as store from '../lib/offlineStore';
+import { useLoad } from '../lib/useLoad';
 
-const SEEN_KEY_PREFIX = 'geotend_seen_announcements_';
-const POLL_INTERVAL_MS = 15000;
+const POLL_MS = 60_000;
 
 export default function Navbar() {
-  const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [announcements, setAnnouncements] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [seen, setSeen] = useState(() => store.get('seen', []));
+  const { data } = useLoad(() => listAnnouncements(), [user.id], { cacheKey: 'notifications', interval: POLL_MS });
+  const announcements = data ?? [];
+  const unreadCount = announcements.filter((a) => !seen.includes(a.id)).length;
   const menuRef = useRef(null);
   const notifRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((result) => { if (!cancelled) setUser(result); })
-      .catch(() => { if (!cancelled) setUser(null); });
-    return () => { cancelled = true; };
-  }, []);
-
-  // Announcement polling: this is what actually gets a lecturer's post in
-  // front of students as a notification, not just a page they'd have to
-  // remember to visit.
-  useEffect(() => {
-    if (!user) return undefined;
-
-    const seenKey = `${SEEN_KEY_PREFIX}${user.username}`;
-
-    const poll = async () => {
-      try {
-        const result = await listAnnouncements();
-        const list = Array.isArray(result) ? result : [];
-        setAnnouncements(list);
-        const seen = JSON.parse(localStorage.getItem(seenKey) || '[]');
-        const unseen = list.filter((a) => !seen.includes(a.id));
-        setUnreadCount(unseen.length);
-      } catch {
-        // Silently skip — notifications are a nice-to-have, not core flow.
-      }
-    };
-
-    poll();
-    const interval = setInterval(poll, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [user]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -63,25 +32,21 @@ export default function Navbar() {
   }, []);
 
   const openNotifications = () => {
-    setNotifOpen((open) => !open);
-    if (!notifOpen && user) {
-      const seenKey = `${SEEN_KEY_PREFIX}${user.username}`;
+    if (!notifOpen) {
       const ids = announcements.map((a) => a.id);
-      localStorage.setItem(seenKey, JSON.stringify(ids));
-      setUnreadCount(0);
+      store.set('seen', ids);
+      setSeen(ids);
     }
+    setNotifOpen(!notifOpen);
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('geoRole');
-    navigate('/login');
+    const waiting = store.getQueue().length;
+    if (waiting && !window.confirm(`${waiting} saved announcement(s) have not been published. Log out and lose them?`)) return;
+    signOut();
   };
 
-  if (!user) return null;
-
-  const displayName = user.display_name || user.first_name || user.username;
+  const displayName = user.display_name;
   const initial = displayName?.[0]?.toUpperCase() || '?';
 
   return (
@@ -97,7 +62,7 @@ export default function Navbar() {
             type="button"
             className="app-navbar-icon-btn"
             onClick={openNotifications}
-            aria-label="Notifications"
+            aria-label={`Notifications, ${unreadCount} unread`}
           >
             🔔
             {unreadCount > 0 && <span className="app-navbar-badge">{unreadCount}</span>}
@@ -109,10 +74,13 @@ export default function Navbar() {
                 <div className="app-navbar-dropdown-empty">Nothing yet</div>
               ) : (
                 announcements.slice(0, 8).map((a) => (
-                  <div className="app-navbar-notif-item" key={a.id}>
+                  <Link
+                    className="app-navbar-notif-item" key={a.id}
+                    to={`/${user.role}/course/${a.course_id}`} onClick={() => setNotifOpen(false)}
+                  >
                     <strong>{a.title}</strong>
                     <span className="muted">{a.course_code}</span>
-                  </div>
+                  </Link>
                 ))
               )}
             </div>

@@ -13,11 +13,8 @@
   --border: #dfe8f1;
 }
 
-* { 
-  box-sizing: border-box; 
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-}
+/* Text stays selectable: turning that off stops typing in Safari inputs. */
+* { box-sizing: border-box; }
 
 html, body {
   margin: 0;
@@ -516,4 +513,56 @@ label {
   .topbar { flex-direction:column; align-items:flex-start; }
   .app-shell { padding: 16px; }
   .page { padding: 16px 0 32px; }
+}
+
+/* Shared page pieces */
+.narrow { max-width: 480px; margin: 0 auto; }
+.center { text-align: center; }
+.spaced { margin-top: 24px; }
+.full-width { flex-basis: 100%; }
+.card h2, .card h3, .card h4 { color: var(--text-dark); margin-top: 0; }
+.card .form { margin-top: 16px; }
+.links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 0; }
+.links a { color: var(--primary); font-weight: 600; font-size: .9rem; }
+.split { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.composer { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-row.centered { justify-content: center; align-items: center; }
+.btn.small { padding: 6px 12px; font-size: .82rem; }
+.btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.list-item { color: var(--text-dark); cursor: default; }
+a.list-item { cursor: pointer; }
+.list-item.wrap { flex-wrap: wrap; }
+.body-text { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.app-navbar-notif-item { color: var(--text-dark); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.error-text, .flag-text { color: #b91c1c; margin: 8px 0 0; }
+.flag-text { font-size: .85rem; }
+.notice { background: #f0fdf4; color: #166534; padding: 10px 12px; border-radius: 10px; margin: 8px 0 0; }
+.offline-bar {
+  position: sticky; top: 0; z-index: 50; margin-bottom: 12px; padding: 10px 16px;
+  border-radius: 12px; background: #92400e; color: #fff; font-weight: 600; text-align: center;
+}
+
+.badge.status-flagged { background: #fef3c7; color: #92400e; }
+.badge.status-rejected, .badge.status-absent { background: #fee2e2; color: #991b1b; }
+.badge.status-pending { background: #e2e8f0; color: #334155; }
+
+.code-input { text-align: center; font-size: 1.5rem; letter-spacing: .3em; font-weight: 700; }
+.code-box { display: grid; gap: 2px; text-align: center; padding: 14px 20px; border-radius: 16px; background: #eaf4ff; }
+.code-box strong { font-size: 1.9rem; letter-spacing: .14em; color: var(--primary-dark); }
+
+.qr-box { display: inline-block; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 16px; }
+.qr-box svg { display: block; max-width: 100%; height: auto; }
+.scanner { margin-top: 16px; }
+.scanner video { width: 100%; max-height: 60vh; border-radius: 16px; background: #0f172a; object-fit: cover; }
+.scan-result { display: grid; gap: 2px; margin-top: 12px; padding: 14px 16px; border-radius: 14px; }
+.scan-result strong { font-size: 1.2rem; }
+.scan-result.present { background: #dcfce7; color: #14532d; }
+.scan-result.flagged { background: #fef3c7; color: #78350f; }
+.scan-result.rejected { background: #fee2e2; color: #7f1d1d; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

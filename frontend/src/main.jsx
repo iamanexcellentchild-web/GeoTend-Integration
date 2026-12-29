@@ -1,44 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App';
+import App from './app/App';
+import { AuthProvider } from './app/AuthProvider';
 import SplashScreen from './components/SplashScreen';
-import StudentVerification from './components/StudentVerification';
-import { OfflineProvider } from './hooks/useOfflineMode';
+import { OfflineProvider } from './lib/OfflineProvider';
+import { removeLegacyData } from './lib/offlineStore';
 import './index.css';
 
-// Register service worker
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/service-worker.js').catch(err => {
-    console.log('Service Worker registration failed: ', err);
+removeLegacyData();
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('/service-worker.js').catch((error) => {
+    console.warn('Offline support is unavailable:', error);
   });
 }
 
-function AppWithSplash() {
-  const [verificationComplete, setVerificationComplete] = useState(false);
-  const [splashComplete, setSplashComplete] = useState(false);
-  const [isFirstTime, setIsFirstTime] = useState(false);
-
-  useEffect(() => {
-    // Check if user has already completed verification
-    const verified = localStorage.getItem('geotend_student_verified');
-    if (!verified) {
-      setIsFirstTime(true);
-    } else {
-      setVerificationComplete(true);
-    }
-  }, []);
-
+function Root() {
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
   return (
     <>
-      {!splashComplete && <SplashScreen onComplete={() => setSplashComplete(true)} />}
-      {splashComplete && isFirstTime && !verificationComplete && (
-        <StudentVerification onComplete={() => {
-          setVerificationComplete(true);
-          setIsFirstTime(false);
-        }} />
-      )}
-      {splashComplete && (isFirstTime ? verificationComplete : true) && <App />}
+      {!splashDone && <SplashScreen onComplete={finishSplash} />}
+      {splashDone && <App />}
     </>
   );
 }
@@ -47,7 +31,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <OfflineProvider>
-        <AppWithSplash />
+        <AuthProvider>
+          <Root />
+        </AuthProvider>
       </OfflineProvider>
     </BrowserRouter>
   </React.StrictMode>,
