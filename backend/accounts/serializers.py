@@ -1,80 +1,129 @@
-import random
+import re
 
-from django.contrib.auth import authenticate
-from django.core.mail import send_mail
-from django.utils import timezone
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
+
 from .models import User
 
 
-def send_verification_code(user):
-    """Generate a fresh 6-digit code, store it, and email it to the user."""
-    code = f"{random.randint(0, 999999):06d}"
-    user.email_verification_code = code
-    user.email_verification_sent_at = timezone.now()
-    user.save(update_fields=['email_verification_code', 'email_verification_sent_at'])
-    send_mail(
-        subject='Your GeoTend verification code',
-        message=f'Your verification code is {code}. It expires in 15 minutes.',
-        from_email=None,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
-    return code
+def clean_new_password(password, user):
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError({'password': list(error.messages)})
 
 
-class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=8)
+class LowercaseEmailField(serializers.EmailField):
+    def to_internal_value(self, data):
+        return super().to_internal_value(data).lower()
+
+
+class IdNumberField(serializers.CharField):
+    """A matric or staff number: letters, digits, slashes and dashes."""
+
+    def __init__(self, **kwargs):
+        super().__init__(min_length=4, max_length=30, **kwargs)
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data).upper()
+        if not re.fullmatch(r'[A-Z0-9/-]+', value):
+            raise serializers.ValidationError('Use only letters, numbers, slashes and dashes.')
+        return value
+
+
+class UserSerializer(serializers.ModelSerializer):
+    display_name = serializers.CharField(read_only=True)
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'password', 'role', 'matric_or_staff_id', 'first_name', 'last_name']
-        extra_kwargs = {
-            'first_name': {'required': False},
-            'last_name': {'required': False},
-        }
+        fields = [
+            'id', 'email', 'role', 'teacher_status', 'matric_or_staff_id',
+            'is_email_verified', 'first_name', 'last_name', 'display_name',
+        ]
 
+
+class ProfileSerializer(serializers.ModelSerializer):
+    matric_or_staff_id = IdNumberField(required=False)
+    first_name = serializers.CharField(max_length=150)
+
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'matric_or_staff_id']
+
+    def validate_matric_or_staff_id(self, value):
+        current = self.instance.matric_or_staff_id
+        if current and value != current:
+            raise serializers.ValidationError('Ask an admin to change your ID number.')
+        if User.objects.filter(matric_or_staff_id=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError('This ID number is already in use.')
+        return value
+
+
+class RegisterSerializer(serializers.Serializer):
+    email = LowercaseEmailField()
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    matric_or_staff_id = IdNumberField()
+    # "admin" is not a choice here on purpose.
+    role = serializers.ChoiceField(choices=[User.Role.STUDENT, User.Role.TEACHER])
+
+    def validate_email(self, value):
+        if value.rsplit('@', 1)[-1] not in settings.ALLOWED_EMAIL_DOMAINS:
+            allowed = ' or '.join(f'@{domain}' for domain in settings.ALLOWED_EMAIL_DOMAINS)
+            raise serializers.ValidationError(f'Use your university email ({allowed}).')
+        if User.objects.filter(email=value, is_email_verified=True).exists():
+            raise serializers.ValidationError('An account with this email already exists. Sign in instead.')
+        return value
+
+    def validate_matric_or_staff_id(self, value):
+        if User.objects.filter(matric_or_staff_id=value, is_email_verified=True).exists():
+            raise serializers.ValidationError('This ID number is already in use.')
+        return value
+
+    def validate(self, attrs):
+        clean_new_password(
+            attrs['password'],
+            User(email=attrs['email'], first_name=attrs['first_name'], last_name=attrs['last_name']),
+        )
+        return attrs
+
+    @transaction.atomic
     def create(self, validated_data):
+        """An unverified account proves nothing, so signing up again replaces
+        its details. Nobody can block an email or ID number they don't own."""
         password = validated_data.pop('password')
-        if not validated_data.get('matric_or_staff_id'):
-            validated_data['matric_or_staff_id'] = None
-        user = User(**validated_data)
+        email = validated_data['email']
+        user = User.objects.filter(email=email).first() or User(email=email, username=email)
+        User.objects.filter(
+            matric_or_staff_id=validated_data['matric_or_staff_id'], is_email_verified=False
+        ).exclude(pk=user.pk).update(matric_or_staff_id=None)
+        for field, value in validated_data.items():
+            setattr(user, field, value)
+        user.teacher_status = (
+            User.TeacherStatus.PENDING if user.role == User.Role.TEACHER else User.TeacherStatus.NONE
+        )
         user.set_password(password)
-        user.is_active = True
-        user.is_email_verified = False
         user.save()
-        send_verification_code(user)
         return user
 
 
-class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
-    username_field = 'email'
+class LoginSerializer(serializers.Serializer):
+    email = LowercaseEmailField()
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
 
-    def validate(self, attrs):
-        email = attrs.get('email')
-        password = attrs.get('password')
 
-        if not email or not password:
-            raise serializers.ValidationError({'detail': 'No active account found with the given credentials'})
+class EmailSerializer(serializers.Serializer):
+    email = LowercaseEmailField()
 
-        user = User.objects.filter(email=email).first() or User.objects.filter(username=email).first()
-        if user is None:
-            raise serializers.ValidationError({'detail': 'No active account found with the given credentials'})
 
-        authenticated_user = authenticate(username=user.username, password=password)
-        if authenticated_user is None or not authenticated_user.is_active:
-            raise serializers.ValidationError({'detail': 'No active account found with the given credentials'})
+class VerifyEmailSerializer(LoginSerializer):
+    code = serializers.RegexField(r'^\d{6}$', error_messages={'invalid': 'Enter the 6-digit code.'})
 
-        if not authenticated_user.is_email_verified:
-            raise serializers.ValidationError({
-                'detail': 'Please verify your email before signing in.',
-                'code': 'email_not_verified',
-            })
 
-        refresh = RefreshToken.for_user(authenticated_user)
-        return {
-            'refresh': str(refresh),
-            'access': str(refresh.access_token),
-        }
+class PasswordResetConfirmSerializer(EmailSerializer):
+    code = serializers.RegexField(r'^\d{6}$', error_messages={'invalid': 'Enter the 6-digit code.'})
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
