@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation, useNavigate, Link } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, Link } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import TeacherDashboard from './pages/TeacherDashboard';
 import TeacherSessionCreate from './pages/TeacherSessionCreate';
@@ -9,21 +9,20 @@ import StudentDashboard from './pages/StudentDashboard';
 import StudentJoin from './pages/StudentJoin';
 import StudentCheckin from './pages/StudentCheckin';
 import StudentHistory from './pages/StudentHistory';
+import ProfileEdit from './pages/ProfileEdit';
 import OfflineIndicator from './components/OfflineIndicator';
+import Navbar from './components/Navbar';
 import RequireAuth from './components/RequireAuth';
-import { logoutLocally } from './utils/api';
+
+function isAuthenticated() {
+  return Boolean(localStorage.getItem('accessToken'));
+}
 
 function Shell({ children }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const isRegister = location.pathname === '/register';
   const isLogin = location.pathname === '/login';
-  const isLoggedIn = Boolean(localStorage.getItem('accessToken'));
-
-  const handleLogout = () => {
-    logoutLocally();
-    navigate('/login');
-  };
+  const authed = isAuthenticated();
 
   return (
     <div className="app-shell">
@@ -33,29 +32,34 @@ function Shell({ children }) {
           <p className="eyebrow">UNILAG classroom attendance</p>
           <h1>GeoTend</h1>
         </div>
-        <nav className="top-nav" aria-label="Primary">
-          {isLoggedIn ? (
-            <button className="btn secondary" type="button" onClick={handleLogout}>Log out</button>
-          ) : (
-            <>
-              <Link to="/register" className={isRegister ? 'active' : ''}>Register</Link>
-              <Link to="/login" className={isLogin ? 'active' : ''}>Login</Link>
-            </>
-          )}
-        </nav>
+        {authed ? (
+          <Navbar />
+        ) : (
+          <nav className="top-nav" aria-label="Primary">
+            <Link to="/register" className={isRegister ? 'active' : ''}>Register</Link>
+            <Link to="/login" className={isLogin ? 'active' : ''}>Login</Link>
+          </nav>
+        )}
       </header>
       {children}
     </div>
   );
 }
 
+function HomeRedirect() {
+  if (!isAuthenticated()) return <Navigate to="/register" replace />;
+  const role = localStorage.getItem('geoRole') || 'student';
+  return <Navigate to={role === 'student' ? '/student/dashboard' : '/teacher/dashboard'} replace />;
+}
+
 export default function App() {
   return (
     <Shell>
       <Routes>
-        <Route path="/" element={<Navigate to="/register" replace />} />
+        <Route path="/" element={<HomeRedirect />} />
         <Route path="/login" element={<AuthPage type="login" />} />
         <Route path="/register" element={<AuthPage type="register" />} />
+        <Route path="/profile/edit" element={<RequireAuth><ProfileEdit /></RequireAuth>} />
         <Route path="/teacher/dashboard" element={<RequireAuth role="teacher"><TeacherDashboard /></RequireAuth>} />
         <Route path="/teacher/session/new" element={<RequireAuth role="teacher"><TeacherSessionCreate /></RequireAuth>} />
         <Route path="/teacher/session/:id/live" element={<RequireAuth role="teacher"><TeacherSessionLive /></RequireAuth>} />
