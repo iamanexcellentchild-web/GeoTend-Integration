@@ -8,9 +8,11 @@ services:
     runtime: python
     buildCommand: >-
       cd frontend && npm ci && npm run build &&
-      cd ../backend && pip install -r requirements.txt && python manage.py collectstatic --noinput
+      cd ../backend && pip install -r requirements.txt && python manage.py collectstatic --noinput &&
+      python -m whitenoise.compress ../frontend/dist
     startCommand: >-
       cd backend && python manage.py migrate --noinput && python manage.py createcachetable &&
+      python manage.py flushexpiredtokens &&
       gunicorn config.wsgi --workers 2 --threads 4 --timeout 60
     healthCheckPath: /api/health/
     envVars:

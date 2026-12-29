@@ -14,6 +14,12 @@ class HeaderTests(TestCase):
         self.assertEqual((response.status_code, response['Content-Type']), (404, 'application/json'))
 
 
+class CompressionTests(TestCase):
+    def test_pages_are_compressed(self):
+        response = self.client.get('/admin/login/', headers={'accept-encoding': 'gzip'})
+        self.assertEqual(response['Content-Encoding'], 'gzip')
+
+
 class SignedOutTests(SimpleTestCase):
     def test_old_unprefixed_routes_are_gone(self):
         self.assertEqual(self.client.post('/auth/login/').status_code, 405)

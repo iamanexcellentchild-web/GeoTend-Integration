@@ -51,6 +51,8 @@ MIDDLEWARE = [
     'csp.middleware.CSPMiddleware',
     'core.middleware.PermissionsPolicyMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # A full class list is far smaller compressed, which matters on phone data.
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
