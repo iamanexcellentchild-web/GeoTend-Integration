@@ -1,0 +1,57 @@
+# API
+
+All paths start with `/api`. Send `Authorization: Bearer <access token>` unless
+the path is marked public. Errors look like `{"detail": "..."}` or
+`{"field": ["..."]}`.
+
+## Accounts: `/auth`
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| POST `/register/` | Public | Create an account and email a code |
+| POST `/verify-email/` | Public | `email`, `password`, `code`; signs in |
+| POST `/resend-verification/` | Public | Send another code |
+| POST `/login/` | Public | Returns `access` and `user`; sets the refresh cookie |
+| POST `/refresh/` | Cookie | New access token. Needs header `X-GeoTend-App: 1` |
+| POST `/logout/` | Cookie | Ends the login. Needs the same header |
+| POST `/password-reset/`, `/password-reset/confirm/` | Public | Reset with an emailed code |
+| GET, PATCH `/me/` | Signed in | Own profile |
+
+## Courses: `/courses`
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| GET `/` | Both | Own courses. Lecturers also see `enrol_code` |
+| POST `/` | Lecturer | `code`, `title` |
+| POST `/enrol/` | Student | `enrol_code` |
+| GET `/<id>/students/` | Lecturer | Enrolled students |
+| DELETE `/<id>/students/<student>/` | Lecturer | Remove a student |
+
+## Attendance: `/attendance`
+
+A location is `latitude`, `longitude` and `accuracy` in metres. Students also
+send `device_id`.
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| GET `/sessions/` | Both | Lecturer: own sessions. Student: open ones |
+| POST `/sessions/` | Lecturer | `course_id`, location, `radius_m`, `duration_minutes` |
+| POST `/sessions/join/` | Student | `code` and location; returns `qr_token` |
+| POST `/sessions/<id>/check-in/` | Student | New location, new `qr_token` |
+| GET `/sessions/<id>/check-in/` | Student | Own status |
+| POST `/sessions/<id>/scan/` | Lecturer | `qr_token`; returns the student |
+| POST `/sessions/<id>/mark/` | Lecturer | `student_id`, `reason` |
+| POST `/records/<id>/review/` | Lecturer | `decision` (`present` or `rejected`), `reason` |
+| POST `/sessions/<id>/end/` | Lecturer | Close the session |
+| GET `/sessions/<id>/`, `roster/`, `analytics/`, `export/` | Lecturer | Details, student list, totals, CSV |
+| GET `/history/` | Student | Own attendance, including absences |
+
+## Announcements and files
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| GET `/announcements/`, `/materials/` | Both | Own courses; filter with `?course=<id>` |
+| POST `/announcements/` | Lecturer | `course_id`, `title`, `body` |
+| POST `/materials/` | Lecturer | Form upload: `course_id`, `title`, `file` |
+| GET `/materials/<id>/download/` | Both | Download the file |
+| DELETE `/announcements/<id>/`, `/materials/<id>/` | Lecturer | Delete |

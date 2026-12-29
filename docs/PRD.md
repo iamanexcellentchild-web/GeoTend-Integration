@@ -74,7 +74,7 @@ A student joins a class, confirms their presence through location validation, re
 - Allow location access on their device
 - Confirm that they are within the approved class area
 - Receive a unique rotating QR code
-- Scan or use the QR code to mark attendance
+- Show the QR code to the lecturer, who scans it to mark attendance
 - View past attendance records
 
 ---
@@ -95,7 +95,7 @@ A student joins a class, confirms their presence through location validation, re
 3. Student allows GPS access
 4. System checks whether the student is inside the class location
 5. If verified, a unique QR code appears
-6. Student uses the QR code to mark attendance
+6. Student shows the QR code and the lecturer scans it to mark attendance
 7. Student can review their attendance history later
 
 ---
@@ -130,6 +130,7 @@ A student joins a class, confirms their presence through location validation, re
 - Secure registration and login
 - Institutional email validation
 - Role-based access control for teachers and students
+- Admin approval before a teacher account can be used
 
 ### Attendance Logic
 - Validate student location on the server
@@ -185,6 +186,7 @@ A student joins a class, confirms their presence through location validation, re
 - radius_meters
 - start_time
 - end_time
+- expires_at
 - status
 
 ### Attendance Records
@@ -192,9 +194,11 @@ A student joins a class, confirms their presence through location validation, re
 - session_id
 - student_id
 - status
+- method (QR scan or marked by the lecturer)
 - marked_at
-- location_verified
-- qr_token_used
+- decided_by
+- flags
+- latest location, accuracy and device id
 
 ### Announcements and Materials
 - id

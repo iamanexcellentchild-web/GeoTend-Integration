@@ -1,0 +1,50 @@
+# Security
+
+The server makes every decision. Checks in the frontend only keep the pages
+tidy.
+
+## What protects what
+
+| Risk | Protection | Code |
+|---|---|---|
+| Outsiders signing up | University email domains only, confirmed with an emailed code | `accounts/serializers.py` |
+| Guessing an email code | Stored as a keyed hash, 15-minute life, 5 tries | `accounts/models.py` |
+| Signing up with someone else's email | Verifying needs the code and the sign-up password | `accounts/views.py` |
+| Pretending to be a lecturer | No powers until an admin approves the account | `core/permissions.py` |
+| Stolen login tokens | Access token only in memory; refresh token in an HttpOnly cookie, used once | `accounts/cookies.py` |
+| Requests forged by other sites | SameSite cookie, required custom header, no CORS | `accounts/cookies.py` |
+| Password guessing | Rate limits per email | `core/throttles.py` |
+| Reading other people's data | Lists are filtered to the user's own courses; anything else is a 404 | `courses/access.py` |
+| Checking in from elsewhere | Location required and checked on the server for every QR code | `attendance/services/checkin.py` |
+| Sharing a screenshot of a code | Signed code that expires after 30 seconds and works once | `attendance/services/qr.py` |
+| One phone for several students | Flagged for review, as are weak GPS and impossible travel | `attendance/services/risk.py` |
+| Quietly changing attendance | A reason is required and written to the audit log | `core/audit.py` |
+| Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |
+| Formulas hidden in CSV files | Risky cells are turned into plain text | `attendance/services/reports.py` |
+| Injected scripts and framing | Content Security Policy and related headers | `config/settings/base.py` |
+| Data left on shared devices | API responses never cached; saved pages cleared on logout | `frontend/public/service-worker.js` |
+
+## What it cannot stop
+
+A website cannot prove where a phone is. Someone could fake their GPS and send
+a live code to a friend in the room. The 30-second limit makes that awkward,
+but the real defence is the lecturer comparing the name on screen with the
+person in front of them.
+
+Device ids live in browser storage, so a determined student can reset theirs.
+VPN use is not detected.
+
+## Still to do from the old version
+
+The old secret key and a database with 13 accounts are in the git history.
+
+- The new version uses a new key, so the old one is useless once it is deployed.
+- Owners of those accounts should change that password anywhere else they use it.
+- Removing the files from history means rewriting it and everyone cloning again.
+  Agree on that as a team first.
+
+## Rules for new code
+
+- Endpoints are private by default. Make one public only by using `PublicView`.
+- Fetch objects through `visible_courses` or `owned_course`, never by id alone.
+- Add a test that the wrong user gets a 403 or 404.
