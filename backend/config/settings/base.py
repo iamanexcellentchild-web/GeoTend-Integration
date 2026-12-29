@@ -164,6 +164,8 @@ SIMPLE_JWT = {
     # A password change invalidates access tokens that are already out.
     'CHECK_REVOKE_TOKEN': True,
 }
+# How long a used refresh token can be retried if its reply never arrived.
+REFRESH_GRACE_SECONDS = 60
 REFRESH_COOKIE_NAME = 'geotend_refresh'
 REFRESH_COOKIE_PATH = '/api/auth/'
 REFRESH_COOKIE_SECURE = True

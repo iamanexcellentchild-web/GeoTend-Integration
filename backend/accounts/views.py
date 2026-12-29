@@ -5,7 +5,6 @@ from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, Va
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.throttles import AuthIPThrottle, CodeEmailThrottle, LoginEmailThrottle, MailEmailThrottle
@@ -23,6 +22,7 @@ from .serializers import (
     clean_new_password,
 )
 from .services import end_all_logins, send_code, use_code
+from .tokens import rotate
 
 BAD_LOGIN = 'Incorrect email or password.'
 BAD_CODE = 'That code is wrong or has expired. Request a new one if you need it.'
@@ -142,13 +142,11 @@ class RefreshView(PublicView):
         token = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not token:
             raise AuthenticationFailed('Not signed in.')
-        serializer = TokenRefreshSerializer(data={'refresh': token})
         try:
-            serializer.is_valid(raise_exception=True)
+            access, refresh = rotate(token)
         except (TokenError, User.DoesNotExist) as error:
             raise AuthenticationFailed('Your session has ended. Sign in again.') from error
-        data = serializer.validated_data
-        return set_refresh_cookie(Response({'access': data['access']}), data['refresh'])
+        return set_refresh_cookie(Response({'access': access}), refresh)
 
     def get_authenticate_header(self, request):
         return 'Cookie'  # makes DRF answer 401 instead of 403

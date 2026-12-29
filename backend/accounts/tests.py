@@ -148,8 +148,42 @@ class LoginTests(AccountTestCase):
         self.assertEqual(response.status_code, 200)
         me = self.client_for().get('/api/auth/me/', HTTP_AUTHORIZATION=f'Bearer {response.json()["access"]}')
         self.assertEqual(me.json()['email'], self.user.email)
-        self.browser.cookies[settings.REFRESH_COOKIE_NAME] = old
-        self.assertEqual(self.post('refresh', client=self.browser, **APP).status_code, 401)
+        self.assertEqual(self.refresh_with(self.cookie()), 200)
+        self.assertEqual(self.refresh_with(old), 401)
+
+    def cookie(self):
+        return self.browser.cookies[settings.REFRESH_COOKIE_NAME].value
+
+    def refresh_with(self, token):
+        self.browser.cookies[settings.REFRESH_COOKIE_NAME] = token
+        return self.post('refresh', client=self.browser, **APP).status_code
+
+    def test_lost_reply_can_be_retried_and_cancels_the_lost_token(self):
+        self.login()
+        old = self.cookie()
+        self.assertEqual(self.refresh_with(old), 200)
+        lost = self.cookie()
+        self.assertEqual(self.refresh_with(old), 200)
+        current = self.cookie()
+        self.assertEqual(self.refresh_with(lost), 401)
+        self.assertEqual(self.refresh_with(current), 200)
+
+    def test_retry_stops_after_the_grace_period(self):
+        self.login()
+        old = self.cookie()
+        with self.settings(REFRESH_GRACE_SECONDS=0):
+            self.assertEqual(self.refresh_with(old), 200)
+        self.assertEqual(self.refresh_with(old), 401)
+
+    def test_logout_also_ends_the_token_before_it(self):
+        self.login()
+        old = self.cookie()
+        self.refresh_with(old)
+        self.post('logout', client=self.browser, **APP)
+        self.assertEqual(self.refresh_with(old), 401)
+
+    def test_access_token_cannot_be_used_to_refresh(self):
+        self.assertEqual(self.refresh_with(self.login().json()['access']), 401)
 
     def test_logout_ends_the_session(self):
         self.login()
