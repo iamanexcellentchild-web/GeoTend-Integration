@@ -25,6 +25,8 @@ class JoinSessionSerializer(LocationSerializer):
     accuracy = FiniteFloatField(min_value=0)
     code = serializers.CharField(max_length=10)
     device_id = serializers.RegexField(r'^[A-Za-z0-9-]{16,64}$')
+    # Set by the app when something in the browser is replacing the real GPS.
+    tampered = serializers.BooleanField(default=False)
 
     def validate_code(self, value):
         return value.upper().replace(' ', '')
@@ -34,10 +36,15 @@ class CreateSessionSerializer(LocationSerializer):
     """The location is where the lecturer put the class on the map."""
 
     course_id = serializers.IntegerField()
+    save_place = serializers.BooleanField(default=False)
     radius_m = FiniteFloatField(
         min_value=settings.SESSION_MIN_RADIUS_M, max_value=settings.SESSION_MAX_RADIUS_M, default=50
     )
     duration_minutes = serializers.IntegerField(min_value=5, max_value=settings.SESSION_MAX_MINUTES, default=60)
+
+
+class MapLinkSerializer(serializers.Serializer):
+    url = serializers.URLField(max_length=500)
 
 
 class ReasonSerializer(serializers.Serializer):

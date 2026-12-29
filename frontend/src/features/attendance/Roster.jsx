@@ -22,14 +22,14 @@ export default function Roster({ sessionId, rows, onChange }) {
   const [editing, setEditing] = useState(null);
   const wanted = search.trim().toLowerCase();
   const shown = rows.filter((row) => FILTERS[filter](row)
-    && `${row.name} ${row.matric_or_staff_id}`.toLowerCase().includes(wanted));
+    && `${row.name} ${row.matric_or_staff_id} ${row.department}`.toLowerCase().includes(wanted));
 
   return (
     <>
       <div className="filters">
         <div className="search">
           <Search size={18} aria-hidden="true" />
-          <input type="search" aria-label="Search students" placeholder="Name or matric number" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input type="search" aria-label="Search students" placeholder="Name, matric number or department" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="chips">
           {Object.entries(FILTERS).map(([name, matches]) => (
@@ -46,7 +46,7 @@ export default function Roster({ sessionId, rows, onChange }) {
             <div className="row-text">
               <strong>{row.name}</strong>
               <small>
-                {row.matric_or_staff_id || 'No matric number'}
+                {[row.matric_or_staff_id || 'No matric number', row.department].filter(Boolean).join(' · ')}
                 {row.marked_at && ` · ${formatTime(row.marked_at)}`}
                 {row.method === 'manual' && ' · decided by lecturer'}
               </small>

@@ -16,11 +16,12 @@ from .serializers import (
     CreateSessionSerializer,
     JoinSessionSerializer,
     ManualMarkSerializer,
+    MapLinkSerializer,
     ReviewSerializer,
     StudentSessionSerializer,
     TeacherSessionSerializer,
 )
-from .services import checkin, reports
+from .services import checkin, maps, reports
 
 
 class CheckInMixin:
@@ -62,6 +63,20 @@ class SessionListView(RoleByMethodMixin, CheckInMixin, APIView):
         course = owned_course(request.user, data.pop('course_id'))
         session = checkin.start_session(course, **data)
         return Response(TeacherSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+
+
+class MapLinkView(CheckInMixin, APIView):
+    """The full address behind a short Google Maps link."""
+
+    permission_classes = [IsApprovedTeacher]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'map_link'
+
+    def post(self, request):
+        url = maps.expand(self.read(MapLinkSerializer)['url'])
+        if url is None:
+            raise checkin.CheckInError('That link does not open a place on Google Maps.')
+        return Response({'url': url})
 
 
 class SessionDetailView(TeacherSessionView):

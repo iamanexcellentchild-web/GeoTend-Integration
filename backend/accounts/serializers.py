@@ -41,7 +41,7 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            'id', 'email', 'role', 'teacher_status', 'matric_or_staff_id',
+            'id', 'email', 'role', 'teacher_status', 'matric_or_staff_id', 'department',
             'is_email_verified', 'first_name', 'last_name', 'display_name', 'profile_complete',
         ]
 
@@ -52,7 +52,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'matric_or_staff_id']
+        fields = ['first_name', 'last_name', 'matric_or_staff_id', 'department']
 
     def validate_matric_or_staff_id(self, value):
         current = self.instance.matric_or_staff_id
@@ -69,6 +69,7 @@ class RegisterSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
     matric_or_staff_id = IdNumberField()
+    department = serializers.CharField(max_length=100, required=False)
     # "admin" is not a choice here on purpose.
     role = serializers.ChoiceField(choices=[User.Role.STUDENT, User.Role.TEACHER])
 
@@ -86,6 +87,8 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
+        if attrs['role'] == User.Role.STUDENT and not attrs.get('department'):
+            raise serializers.ValidationError({'department': 'Enter your department.'})
         clean_new_password(
             attrs['password'],
             User(email=attrs['email'], first_name=attrs['first_name'], last_name=attrs['last_name']),

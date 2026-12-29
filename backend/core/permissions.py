@@ -15,7 +15,7 @@ class IsStudent(IsAuthenticated):
 class IsCompleteStudent(IsStudent):
     """For anything that puts a student on a class list."""
 
-    message = 'Add your name and matric number to your profile first.'
+    message = 'Add your name, matric number and department to your profile first.'
 
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request.user.profile_complete

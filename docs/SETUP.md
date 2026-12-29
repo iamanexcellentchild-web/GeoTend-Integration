@@ -17,8 +17,8 @@ Run `python manage.py migrate` on the existing database. It keeps all data, and:
 - lecturer accounts go back to "waiting for approval"
 - accounts with a blank or repeated email get a placeholder address, which an
   admin can correct in the admin site; until then they are switched off
-- students without a name or matric number are asked for them before they can
-  enrol or check in
+- students without a name, matric number or department are asked for them before
+  they can enrol or check in
 - old sessions are closed and linked to real courses
 
 ## Test on real phones

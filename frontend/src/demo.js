@@ -7,11 +7,11 @@ const role = sessionStorage.getItem(ROLE) ?? 'student';
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const people = {
-  student: { id: 1, first_name: 'Ada', last_name: 'Okafor', display_name: 'Ada Okafor', email: 'ada@live.unilag.edu.ng', role: 'student', teacher_status: 'none', matric_or_staff_id: '230408001', profile_complete: true },
-  teacher: { id: 2, first_name: 'Bola', last_name: 'Adeyemi', display_name: 'Bola Adeyemi', email: 'bola@unilag.edu.ng', role: 'teacher', teacher_status: 'approved', matric_or_staff_id: 'STAFF-77', profile_complete: true },
+  student: { id: 1, first_name: 'Ada', last_name: 'Okafor', display_name: 'Ada Okafor', email: 'ada@live.unilag.edu.ng', role: 'student', teacher_status: 'none', matric_or_staff_id: '230408001', department: 'Computer Engineering', profile_complete: true },
+  teacher: { id: 2, first_name: 'Bola', last_name: 'Adeyemi', display_name: 'Bola Adeyemi', email: 'bola@unilag.edu.ng', role: 'teacher', teacher_status: 'approved', matric_or_staff_id: 'STAFF-77', department: '', profile_complete: true },
 };
 
-const course = (id, code, title) => ({ id, code, title, lecturer_name: 'Bola Adeyemi', enrol_code: `ENROL${id}23`, student_count: 6 });
+const course = (id, code, title) => ({ id, code, title, lecturer_name: 'Bola Adeyemi', enrol_code: `ENROL${id}23`, student_count: 6, place: id === 1 ? { latitude: 6.5175, longitude: 3.3985, radius_m: 60 } : null });
 const courses = [course(1, 'CPE 102', 'Computer Lab'), course(2, 'MTH 201', 'Mathematical Methods')];
 
 const session = (id, { code, title, id: courseId }, minutes, isOpen) => ({
@@ -24,9 +24,9 @@ const students = [
   ['Ada Okafor', 'present'], ['Tunde Bello', 'present'], ['Ngozi Eze', 'flagged'],
   ['Musa Ibrahim', 'pending'], ['Kemi Alabi', 'rejected'], ['Chidi Obi', 'pending'],
 ].map(([name, status], index) => ({
-  student_id: index + 1, id: index + 1, record_id: index + 1, name, matric_or_staff_id: `23040800${index + 1}`, status,
+  student_id: index + 1, id: index + 1, record_id: index + 1, name, matric_or_staff_id: `23040800${index + 1}`, department: ['Computer Engineering', 'Mathematics', 'Physics'][index % 3], status,
   method: 'qr', marked_at: ['present', 'flagged'].includes(status) ? ago(9 - index) : null,
-  flags: status === 'flagged' ? ['shared_device'] : [],
+  flags: { flagged: ['copied_location'], rejected: ['shared_device'] }[status] ?? [],
 }));
 
 function sessionPage(id) {

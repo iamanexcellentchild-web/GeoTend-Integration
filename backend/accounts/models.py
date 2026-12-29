@@ -31,6 +31,7 @@ class User(AbstractUser):
         max_length=10, choices=TeacherStatus.choices, default=TeacherStatus.NONE
     )
     matric_or_staff_id = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    department = models.CharField(max_length=100, blank=True)
     is_email_verified = models.BooleanField(default=False)
 
     objects = GeoTendUserManager()
@@ -50,7 +51,8 @@ class User(AbstractUser):
 
     @property
     def profile_complete(self):
-        return bool(self.first_name and self.matric_or_staff_id)
+        """Students need all three before they can be on a class list."""
+        return bool(self.first_name and self.matric_or_staff_id and self.department)
 
     @property
     def display_name(self):

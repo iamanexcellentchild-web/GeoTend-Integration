@@ -61,9 +61,11 @@ export function StatusBadge({ status }) {
 }
 
 const FLAGS = {
-  low_gps_accuracy: 'Weak GPS signal',
-  shared_device: 'Phone also used by another student',
-  impossible_travel: 'Was too far away too recently',
+  low_gps_accuracy: 'Location was not exact enough',
+  shared_device: 'Phone already used by another student',
+  impossible_travel: 'Fake location: was too far away moments ago',
+  fake_location: 'Fake location: GPS was replaced',
+  copied_location: 'Exactly the same location as another student',
 };
 
 export const flagText = (flags) => flags.map((flag) => FLAGS[flag] ?? flag).join(', ');

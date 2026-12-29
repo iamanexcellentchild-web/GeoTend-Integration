@@ -10,7 +10,8 @@ from core.codes import random_code
 from courses.models import Course, Enrollment
 
 from ..models import AttendanceRecord, Session
-from .location import find_flags, haversine_distance
+from . import location
+from .location import haversine_distance
 
 Status = AttendanceRecord.Status
 
@@ -23,7 +24,7 @@ class CheckInError(Exception):
         self.status = status
 
 
-def start_session(course, *, latitude, longitude, radius_m, duration_minutes):
+def start_session(course, *, latitude, longitude, radius_m, duration_minutes, save_place=False):
     for _ in range(5):
         try:
             with transaction.atomic():
@@ -31,6 +32,9 @@ def start_session(course, *, latitude, longitude, radius_m, duration_minutes):
                 Course.objects.select_for_update().get(pk=course.pk)
                 if course.sessions.open().exists():
                     raise CheckInError('This course already has an open session. End it first.', 409)
+                if save_place:
+                    Course.objects.filter(pk=course.pk).update(
+                        class_latitude=latitude, class_longitude=longitude, class_radius_m=radius_m)
                 return Session.objects.create(
                     course=course,
                     latitude=latitude,
@@ -74,18 +78,25 @@ def refresh_code(session):
     return session
 
 
-def check_in(student, *, code, latitude, longitude, accuracy, device_id):
-    """Mark a student present: the right code, from inside the class area.
+REFUSALS = {
+    location.FAKE_LOCATION: 'Your location does not look real, so you were not checked in. Speak to your lecturer.',
+    location.IMPOSSIBLE_TRAVEL: 'Your location does not look real, so you were not checked in. Speak to your lecturer.',
+    location.LOW_ACCURACY: 'Your location is not exact enough. Turn on precise location, move near a window and try again.',
+    location.SHARED_DEVICE: 'Another student already checked in with this phone. Use your own, or speak to your lecturer.',
+}
 
-    A refused location is saved before the error is raised, so the lecturer
-    sees the attempt.
+
+def check_in(student, *, code, latitude, longitude, accuracy, device_id, tampered=False):
+    """Mark a student present: the right code, from inside the class area, on
+    their own phone, with a location that looks real.
+
+    A refusal is saved before the error is raised, so the lecturer sees it.
     """
     session = Session.objects.open().filter(code=code).select_related('course').first()
     if session is None or refresh_code(session).code != code:
         raise CheckInError('That code is not in use. Enter the one showing now.', 404)
     _require_enrolled(session, student)
     distance = haversine_distance(latitude, longitude, session.latitude, session.longitude)
-    inside = distance <= session.radius_m
 
     with transaction.atomic():
         AttendanceRecord.objects.get_or_create(session=session, student=student)
@@ -97,25 +108,50 @@ def check_in(student, *, code, latitude, longitude, accuracy, device_id):
             return record
         if record.decided_by_id:
             raise CheckInError('Your lecturer has already decided this attendance. Speak to them.', 403)
-        record.latitude = latitude
-        record.longitude = longitude
-        record.accuracy_m = accuracy
-        record.distance_m = distance
-        record.located_at = timezone.now()
-        record.device_id = device_id
-        record.status = Status.REJECTED
-        if inside:
-            record.flags = find_flags(record)
-            record.status = Status.FLAGGED if record.flags else Status.PRESENT
-            record.method = AttendanceRecord.Method.QR
-            record.marked_at = record.located_at
-        record.save()
+        earlier = location.FINAL.intersection(record.flags)
+        if earlier:
+            raise CheckInError(REFUSALS[earlier.pop()], 403)
 
-    if not inside:
-        raise CheckInError(
-            f'You are about {round(distance)} m away, outside the class area. Move closer and try again.', 403
-        )
+        message = _try_to_mark(record, latitude, longitude, accuracy, distance, device_id, tampered)
+    if message:
+        raise CheckInError(message, 403)
     return record
+
+
+def _try_to_mark(record, latitude, longitude, accuracy, distance, device_id, tampered):
+    """Save the outcome. Returns the reason for a refusal, or None."""
+    record.device_id = device_id
+    problem = location.find_problem(record, latitude, longitude, accuracy, tampered)
+    if problem is None:  # never store a location we do not trust
+        record.latitude, record.longitude = latitude, longitude
+        record.accuracy_m, record.distance_m = accuracy, distance
+        record.located_at = timezone.now()
+        if distance > record.session.radius_m:
+            _refuse(record, [])
+            return f'You are about {round(distance)} m away, outside the class area. Move closer and try again.'
+        if location.device_already_used(record):
+            problem = location.SHARED_DEVICE
+    if problem is None:
+        record.flags = [location.COPIED_LOCATION] if location.is_copied(record) else []
+        record.status = Status.FLAGGED if record.flags else Status.PRESENT
+        record.method = AttendanceRecord.Method.QR
+        record.marked_at = record.located_at
+        try:
+            with transaction.atomic():
+                record.save()
+            return None
+        except IntegrityError:  # the same phone, at the very same moment
+            problem = location.SHARED_DEVICE
+    _refuse(record, [problem])
+    return REFUSALS[problem]
+
+
+def _refuse(record, flags):
+    record.flags = flags
+    record.status = Status.REJECTED
+    record.method = ''
+    record.marked_at = None
+    record.save()
 
 
 def mark_manually(session, student, *, lecturer, reason):

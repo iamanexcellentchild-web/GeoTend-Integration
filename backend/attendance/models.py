@@ -90,6 +90,14 @@ class AttendanceRecord(models.Model):
 
     class Meta:
         unique_together = ('session', 'student')
+        constraints = [
+            # One phone checks in one student. Lecturers can still mark others by hand.
+            models.UniqueConstraint(
+                fields=['session', 'device_id'],
+                condition=models.Q(method='qr') & ~models.Q(device_id=''),
+                name='one_check_in_per_device',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.student} - {self.session} - {self.status}'

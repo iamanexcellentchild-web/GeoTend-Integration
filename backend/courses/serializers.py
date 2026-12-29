@@ -15,10 +15,20 @@ class TeacherCourseSerializer(CourseSerializer):
     """Adds what only the course's own lecturer may see."""
 
     student_count = serializers.IntegerField(read_only=True, default=0)
+    place = serializers.SerializerMethodField()
 
     class Meta(CourseSerializer.Meta):
-        fields = [*CourseSerializer.Meta.fields, 'enrol_code', 'student_count']
+        fields = [*CourseSerializer.Meta.fields, 'enrol_code', 'student_count', 'place']
         read_only_fields = ['enrol_code']
+
+    def get_place(self, course):
+        if course.class_latitude is None:
+            return None
+        return {
+            'latitude': course.class_latitude,
+            'longitude': course.class_longitude,
+            'radius_m': course.class_radius_m,
+        }
 
     def validate_code(self, value):
         value = ' '.join(value.upper().split())
@@ -39,6 +49,8 @@ class EnrolledStudentSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='student.display_name')
     matric_or_staff_id = serializers.CharField(source='student.matric_or_staff_id')
 
+    department = serializers.CharField(source='student.department')
+
     class Meta:
         model = Enrollment
-        fields = ['id', 'name', 'matric_or_staff_id', 'enrolled_at']
+        fields = ['id', 'name', 'matric_or_staff_id', 'department', 'enrolled_at']

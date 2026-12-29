@@ -150,6 +150,7 @@ REST_FRAMEWORK = {
         'mail_email': '10/hour',
         'enrol': '20/min',
         'join': '20/min',
+        'map_link': '20/min',
         'upload': '30/hour',
     },
     'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
@@ -182,8 +183,8 @@ SESSION_CODE_MINUTES = 30
 SESSION_MIN_RADIUS_M = 20
 SESSION_MAX_RADIUS_M = 300
 SESSION_MAX_MINUTES = 240
-FLAG_ACCURACY_M = 100
-FLAG_TRAVEL_KMH = 300
+MAX_ACCURACY_M = 100
+MAX_TRAVEL_KMH = 150
 
 # Real SMTP when credentials are present, otherwise print mail to the terminal.
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
@@ -211,7 +212,7 @@ CONTENT_SECURITY_POLICY = {
         'img-src': [SELF, 'data:', 'blob:', 'https://tile.openstreetmap.org'],  # the class map
         'media-src': [SELF, 'blob:'],
         'worker-src': [SELF, 'blob:'],
-        'connect-src': [SELF],
+        'connect-src': [SELF, 'https://nominatim.openstreetmap.org'],  # finds typed addresses
         'object-src': [NONE],
         'base-uri': [SELF],
         'form-action': [SELF],

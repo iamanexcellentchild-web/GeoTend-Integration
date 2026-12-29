@@ -18,7 +18,9 @@ tidy.
 | Checking in from elsewhere | Location required and checked on the server for every check-in | `attendance/services/checkin.py` |
 | Passing the class code to a friend | It changes every 30 minutes, the old one stops working, and location is still checked | `attendance/services/checkin.py` |
 | Guessing the class code | 20 tries a minute per student | `core/throttles.py` |
-| One phone for several students | Flagged for review, as are weak GPS and impossible travel | `attendance/services/location.py` |
+| One phone for several students | The second student is rejected; the database allows one check-in per phone in each session | `attendance/services/location.py` |
+| Fake GPS | Rejected when the browser's GPS was replaced, the location is impossibly exact, or the student was too far away moments ago. Two identical locations are flagged | `attendance/services/location.py` |
+| Map links reaching other servers | Only Google's own link addresses are ever contacted | `attendance/services/maps.py` |
 | Quietly changing attendance | A reason is required and written to the audit log | `core/audit.py` |
 | Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |
 | Formulas hidden in CSV files | Risky cells are turned into plain text | `attendance/services/reports.py` |
@@ -27,14 +29,16 @@ tidy.
 
 ## What it cannot stop
 
-A website cannot prove where a phone is. Someone who gets the current class
-code from a friend and also fakes their GPS could be marked present. The
-lecturer can look through the list and reject anyone who is not in the room.
+A website cannot see an app that fakes GPS for the whole phone. We reject the
+signs it leaves, but someone who gets the code from a friend and fakes a
+careful location from the start could still be marked present. The lecturer can
+reject anyone on the list who is not in the room.
 
-The map on the start-session page loads its pictures from OpenStreetMap, which
-can see the area a lecturer is viewing. Nothing about students is sent there.
+The map on the start-session page loads its pictures from OpenStreetMap, and
+typed addresses are looked up there too, so it can see what a lecturer views. Nothing about students is sent there.
 
-Device ids live in browser storage, so a determined student can reset theirs.
+Device ids live in browser storage, so a private window or cleared
+browser looks like a new phone.
 VPN use is not detected.
 
 ## Still to do from the old version

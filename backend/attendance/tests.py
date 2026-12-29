@@ -2,6 +2,7 @@ import csv
 import io
 import threading
 from datetime import timedelta
+from unittest import mock
 
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
@@ -29,7 +30,9 @@ class AttendanceTestCase(Fixtures, TestCase):
         self.url = f'{SESSIONS}{self.session.pk}/'
 
     def join(self, user=None, code=None, **kwargs):
-        return self.client_for(user or self.student).post(
+        user = user or self.student
+        kwargs.setdefault('device', f'device-{user.pk:012}')
+        return self.client_for(user).post(
             f'{SESSIONS}join/', {**location(**kwargs), 'code': code or self.session.code}, format='json'
         )
 
@@ -107,10 +110,13 @@ class CheckInTests(AttendanceTestCase):
         response = self.join(place=FAR_AWAY)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.record().status, 'rejected')
-        self.assertEqual(self.join().status_code, 200)  # walked into class
+
+    def test_student_just_outside_can_walk_in(self):
+        self.assertEqual(self.join(place={**CLASSROOM, 'latitude': CLASSROOM['latitude'] + .002}).status_code, 403)
+        self.assertEqual(self.join().status_code, 200)
 
     def test_incomplete_profile_cannot_join(self):
-        type(self.student).objects.filter(pk=self.student.pk).update(matric_or_staff_id=None)
+        type(self.student).objects.filter(pk=self.student.pk).update(department='')
         self.student.refresh_from_db()
         self.assertEqual(self.join().status_code, 403)
 
@@ -161,32 +167,112 @@ class ClassCodeTests(AttendanceTestCase):
         Enrollment.objects.create(course=course, student=self.student)
         code = self.client_for(self.teacher).post(
             SESSIONS, {'course_id': course.pk, **FAR_AWAY}, format='json').json()['code']
-        self.assertEqual(self.join(code=code).status_code, 403)
         self.assertEqual(self.join(code=code, place=FAR_AWAY).status_code, 200)
 
 
-class FlagTests(AttendanceTestCase):
-    def check_in(self, **kwargs):
-        self.assertEqual(self.join(**kwargs).json()['status'], 'flagged')
-        return self.record().flags
+class PlaceTests(AttendanceTestCase):
+    def test_place_is_saved_only_when_asked_and_only_for_the_lecturer(self):
+        self.close_session()
+        teacher = self.client_for(self.teacher)
+        place = lambda user: self.client_for(user).get('/api/courses/').json()[0].get('place')
+        data = {'course_id': self.course.pk, **CLASSROOM, 'radius_m': 80}
+        teacher.post(SESSIONS, data, format='json')
+        self.assertIsNone(place(self.teacher))
+        Session.objects.update(status='ended')
+        teacher.post(SESSIONS, {**data, 'save_place': True}, format='json')
+        self.assertEqual(place(self.teacher), {**CLASSROOM, 'radius_m': 80})
+        self.assertNotIn('place', self.client_for(self.student).get('/api/courses/').json()[0])
 
-    def test_poor_accuracy(self):
-        self.assertEqual(self.check_in(accuracy=500), ['low_gps_accuracy'])
+    def expand(self, url, *targets):
+        with mock.patch('attendance.services.maps.http.client.HTTPSConnection') as connection:
+            connection.return_value.getresponse.return_value.getheader.side_effect = targets
+            response = self.client_for(self.teacher).post('/api/attendance/map-link/', {'url': url}, format='json')
+        return response, connection
 
-    def test_shared_device(self):
-        self.join(self.classmate)
-        self.assertEqual(self.check_in(), ['shared_device'])
+    def test_short_map_link_is_opened(self):
+        full = 'https://www.google.com/maps/place/Hall/@6.5,3.3,17z'
+        response, _ = self.expand('https://maps.app.goo.gl/abc', full)
+        self.assertEqual(response.json(), {'url': full})
 
-    def test_impossible_travel(self):
+    def test_map_links_cannot_reach_other_servers(self):
+        for url in ('http://maps.app.goo.gl/a', 'https://169.254.169.254/latest', 'https://maps.app.goo.gl:8443/a',
+                    'https://maps.app.goo.gl@evil.example/a', 'https://evil.example/maps'):
+            response, connection = self.expand(url)
+            self.assertEqual(response.status_code, 400, url)
+            connection.assert_not_called()
+        response, connection = self.expand('https://maps.app.goo.gl/a', 'http://localhost/admin')
+        self.assertEqual((response.status_code, connection.call_count), (400, 1))
+
+    def test_students_cannot_open_map_links(self):
+        response = self.client_for(self.student).post('/api/attendance/map-link/', {'url': 'https://goo.gl/a'})
+        self.assertEqual(response.status_code, 403)
+
+
+class CheatingTests(AttendanceTestCase):
+    def refused(self, reason, **kwargs):
+        response = self.join(**kwargs)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual((self.record().status, self.record().flags), ('rejected', [reason]))
+
+    def test_second_student_on_the_same_phone_is_rejected(self):
+        phone = 'device-shared-phone'
+        self.assertEqual(self.join(self.classmate, device=phone).status_code, 200)
+        self.refused('shared_device', device=phone)
+        self.assertEqual(self.record(self.classmate).status, 'present')
+        self.assertEqual(self.join().status_code, 200)  # with their own phone
+
+    def test_replaced_gps_is_rejected_for_good(self):
+        self.refused('fake_location', tampered=True)
+        self.assertEqual(self.join().status_code, 403)
+        self.assertIsNone(self.record().latitude)
+
+    def test_impossibly_exact_gps_is_rejected(self):
+        self.refused('fake_location', accuracy=0)
+
+    def test_trying_from_home_then_faking_the_classroom_is_rejected(self):
+        self.join(place=FAR_AWAY)
+        self.refused('impossible_travel')
+        self.assertEqual(self.join().status_code, 403)
+
+    def test_travelling_to_class_normally_is_fine(self):
+        self.join(place=FAR_AWAY)
+        AttendanceRecord.objects.update(located_at=timezone.now() - timedelta(minutes=30))
+        self.assertEqual(self.join().status_code, 200)
+
+    def test_impossible_travel_since_another_class(self):
         old = Session.objects.create(course=self.course, code='OLD', status='ended',
                                      expires_at=timezone.now(), **CLASSROOM)
         AttendanceRecord.objects.create(
             session=old, student=self.student, latitude=9.05, longitude=7.49,
             located_at=timezone.now() - timedelta(minutes=30))
-        self.assertEqual(self.check_in(), ['impossible_travel'])
+        self.refused('impossible_travel')
 
+    def test_weak_location_can_be_tried_again(self):
+        self.refused('low_gps_accuracy', accuracy=500)
+        self.assertEqual(self.join().status_code, 200)
+
+    def test_weak_location_does_not_hide_a_jump(self):
+        self.join(place=FAR_AWAY)
+        self.join(accuracy=9000)
+        self.refused('impossible_travel')
+
+    def test_identical_location_is_flagged_for_review(self):
+        self.join(self.classmate, exact=True)
+        self.assertEqual(self.join(exact=True).json()['status'], 'flagged')
+        self.assertEqual(self.record().flags, ['copied_location'])
+
+    def test_lecturer_can_overrule_a_rejection(self):
+        phone = 'device-shared-phone'
+        self.join(self.classmate, device=phone)
+        self.join(device=phone)
+        url = f'/api/attendance/records/{self.record().pk}/review/'
+        data = {'decision': 'present', 'reason': 'Borrowed a phone, seen in class'}
+        self.assertEqual(self.client_for(self.teacher).post(url, data).json()['status'], 'present')
+
+
+class DecisionTests(AttendanceTestCase):
     def test_lecturer_decision_is_final_and_audited(self):
-        self.check_in(accuracy=500)
+        self.join()
         url = f'/api/attendance/records/{self.record().pk}/review/'
         data = {'decision': 'rejected', 'reason': 'Not in the room'}
         self.assertEqual(self.client_for(self.other_teacher).post(url, data).status_code, 404)
@@ -274,6 +360,16 @@ class SimultaneousTests(Fixtures, TransactionTestCase):
             lambda: self.client_for(student).post(f'{SESSIONS}join/', data, format='json').status_code)
         self.assertEqual(statuses, [200] * 6)
         self.assertEqual(AttendanceRecord.objects.get().status, 'present')
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_one_phone_cannot_check_in_two_students_at_once(self):
+        students = [self.make_user(f'student{number}') for number in range(6)]
+        self.make_class(*students)
+        waiting = list(students)
+        statuses = self.together(lambda: self.client_for(waiting.pop()).post(
+            f'{SESSIONS}join/', {**location(), 'code': self.session.code}, format='json').status_code)
+        self.assertEqual(sorted(statuses), [200] + [403] * 5)
+        self.assertEqual(AttendanceRecord.objects.filter(status='present').count(), 1)
 
     @skipUnlessDBFeature('has_select_for_update')
     def test_requests_at_the_changeover_make_one_new_code(self):

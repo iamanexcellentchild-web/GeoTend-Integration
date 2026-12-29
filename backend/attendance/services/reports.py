@@ -42,6 +42,7 @@ def roster(session):
             'student_id': student_id,
             'name': student.display_name,
             'matric_or_staff_id': student.matric_or_staff_id or '',
+            'department': student.department,
             'status': str(status),
             'method': record.method if record else '',
             'flags': record.flags if record else [],
@@ -71,12 +72,13 @@ def safe_cell(value):
 def as_csv(session):
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['Name', 'Matric number', 'Status', 'Method', 'Marked at', 'Distance (m)', 'Flags'])
+    writer.writerow(['Name', 'Matric number', 'Department', 'Status', 'Method', 'Marked at', 'Distance (m)', 'Flags'])
     for row in roster(session):
         marked_at = row['marked_at']
         writer.writerow([safe_cell(value) for value in (
             row['name'],
             row['matric_or_staff_id'],
+            row['department'],
             row['status'],
             row['method'],
             timezone.localtime(marked_at).strftime('%Y-%m-%d %H:%M') if marked_at else '',

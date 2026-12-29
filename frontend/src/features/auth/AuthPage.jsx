@@ -8,7 +8,7 @@ import { login, register, resendVerification, verifyEmail } from '../../lib/api'
 import { useAction } from '../../lib/useAction';
 
 const EMPTY = {
-  first_name: '', last_name: '', email: '', matric_or_staff_id: '', role: 'student', password: '',
+  first_name: '', last_name: '', email: '', matric_or_staff_id: '', department: '', role: 'student', password: '',
 };
 
 export default function AuthPage({ type }) {
@@ -17,6 +17,7 @@ export default function AuthPage({ type }) {
   const from = useLocation().state?.from;
   const [form, setForm] = useState(EMPTY);
   const [notice, setNotice] = useState(''); // set once a code has to be entered
+  const isTeacher = form.role === 'teacher';
   const field = (name) => ({
     value: form[name],
     onChange: (event) => setForm({ ...form, [name]: event.target.value }),
@@ -26,7 +27,7 @@ export default function AuthPage({ type }) {
   const submit = useAction(async (event) => {
     event.preventDefault();
     if (isRegister) {
-      setNotice((await register(form)).detail);
+      setNotice((await register(isTeacher ? { ...form, department: undefined } : form)).detail);
       return;
     }
     try {
@@ -62,10 +63,11 @@ export default function AuthPage({ type }) {
               </select>
             </label>
             <Field
-              label={form.role === 'teacher' ? 'Staff number' : 'Matric number'}
-              hint={form.role === 'teacher' && 'An admin approves lecturer accounts before they can be used.'}
+              label={isTeacher ? 'Staff number' : 'Matric number'}
+              hint={isTeacher && 'An admin approves lecturer accounts before they can be used.'}
               autoCapitalize="characters" autoComplete="off" {...field('matric_or_staff_id')}
             />
+            {!isTeacher && <Field label="Department" maxLength={100} placeholder="Computer Engineering" {...field('department')} />}
           </>
         )}
         <Field label="University email" type="email" autoComplete="email" placeholder="you@live.unilag.edu.ng" {...field('email')} />

@@ -29,7 +29,7 @@ class AccountTestCase(Fixtures, TestCase):
     def register(self, **changes):
         return self.post('register', {
             'email': 'ada@live.unilag.edu.ng', 'password': PASSWORD, 'first_name': 'Ada', 'last_name': 'Obi',
-            'matric_or_staff_id': '230408001', 'role': 'student', **changes,
+            'matric_or_staff_id': '230408001', 'department': 'Computer Engineering', 'role': 'student', **changes,
         })
 
     def verify(self, code, email='ada@live.unilag.edu.ng', password=PASSWORD):
@@ -46,6 +46,12 @@ class RegistrationTests(AccountTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['user']['role'], 'student')
         self.assertEqual(self.post('login', login).status_code, 200)
+
+    def test_students_give_a_department(self):
+        self.assertEqual(self.register(department='').status_code, 400)
+        self.assertEqual(self.register(role='teacher', department=None).status_code, 400)
+        self.register()
+        self.assertEqual(User.objects.get().department, 'Computer Engineering')
 
     def test_cannot_register_as_admin(self):
         self.assertEqual(self.register(role='admin').status_code, 400)

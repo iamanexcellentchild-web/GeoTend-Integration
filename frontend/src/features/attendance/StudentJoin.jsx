@@ -5,7 +5,7 @@ import { Field } from '../../components/Fields';
 import { PageHead } from '../../components/Layouts';
 import { Button, ErrorText, Spinner } from '../../components/Status';
 import { joinSession } from '../../lib/api';
-import { getCurrentPosition, getDeviceId } from '../../lib/device';
+import { getCurrentPosition, getDeviceId, isLocationReplaced } from '../../lib/device';
 import { useAction } from '../../lib/useAction';
 import { refresh } from '../../lib/useLoad';
 
@@ -21,7 +21,7 @@ export default function StudentJoin() {
 
   const join = useAction(async (value) => {
     const position = await getCurrentPosition();
-    setResult(await joinSession({ code: value, device_id: getDeviceId(), ...position }));
+    setResult(await joinSession({ code: value, device_id: getDeviceId(), tampered: isLocationReplaced(), ...position }));
     ['history', 'sessions'].forEach((key) => refresh(key));
   });
   const onScan = (value) => {
@@ -44,7 +44,7 @@ export default function StudentJoin() {
   }
   return (
     <div className="narrow">
-      <PageHead title="Check in" text="Scan or type the code your lecturer is showing. Your location confirms you are in class." />
+      <PageHead title="Check in" text="Scan or type the code your lecturer is showing. Use your own phone: each one can check in one student." />
       <section className="card form">
         {scanning && <Suspense fallback={<p className="center muted"><Spinner /> Opening camera…</p>}><QrScanner onCode={onScan} /></Suspense>}
         <Button kind="secondary" icon={scanning ? X : ScanLine} disabled={join.busy} onClick={() => setScanning(!scanning)}>

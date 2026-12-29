@@ -8,10 +8,12 @@ Built by The Game Changers.
 
 ## How a class works
 
-1. The lecturer starts a session and puts a pin on the map where the class is.
+1. The lecturer starts a session and sets where the class is: live location,
+   a Google Maps link or address, or a pin on the map. It is saved for next time.
 2. The class code is shown as a QR code and as text, for rooms with no projector.
 3. Students scan or type it. The server checks the code and their location.
-4. They are marked present at once. Doubtful check-ins are flagged for review.
+4. They are marked present at once. Fake locations and a second student on the
+   same phone are rejected.
 5. When the session ends, everyone who did not check in is marked absent.
 
 Lecturers also get analytics, CSV export, announcements and file sharing.

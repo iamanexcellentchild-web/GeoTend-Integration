@@ -62,7 +62,7 @@ function Students({ courseId }) {
       <Loaded result={students} empty="Nobody has enrolled yet. Share the enrolment code.">
         <div className="list">
           {students.data?.map((person) => (
-            <Row key={person.id} title={person.name} detail={person.matric_or_staff_id}>
+            <Row key={person.id} title={person.name} detail={[person.matric_or_staff_id, person.department].filter(Boolean).join(' · ')}>
               <Button kind="quiet" small icon={UserMinus} aria-label={`Remove ${person.name}`} onClick={() => remove.run(person)} />
             </Row>
           ))}

@@ -21,7 +21,7 @@ the path is marked public. Errors look like `{"detail": "..."}` or
 
 | Method and path | Who | Purpose |
 |---|---|---|
-| GET `/` | Both | Own courses. Lecturers also see `enrol_code` |
+| GET `/` | Both | Own courses. Lecturers also see `enrol_code` and the saved `place` |
 | POST `/` | Lecturer | `code`, `title` |
 | POST `/enrol/` | Student | `enrol_code` |
 | GET `/<id>/students/` | Lecturer | Enrolled students |
@@ -30,12 +30,13 @@ the path is marked public. Errors look like `{"detail": "..."}` or
 ## Attendance: `/attendance`
 
 A location is `latitude` and `longitude`. Students also send `accuracy` in
-metres and `device_id`.
+metres, `device_id` and `tampered`.
 
 | Method and path | Who | Purpose |
 |---|---|---|
 | GET `/sessions/` | Both | Lecturer: own sessions. Student: open ones |
-| POST `/sessions/` | Lecturer | `course_id`, location, `radius_m`, `duration_minutes` |
+| POST `/sessions/` | Lecturer | `course_id`, location, `radius_m`, `duration_minutes`, `save_place` |
+| POST `/map-link/` | Lecturer | `url` of a short Google Maps link; returns the full one |
 | POST `/sessions/join/` | Student | `code` and location; marks the student present |
 | POST `/sessions/<id>/mark/` | Lecturer | `student_id`, `reason` |
 | POST `/records/<id>/review/` | Lecturer | `decision` (`present` or `rejected`), `reason` |

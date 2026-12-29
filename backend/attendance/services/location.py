@@ -1,9 +1,9 @@
-"""Distance, and signs that a location may be faked. Signs only flag a record
-for the lecturer to look at; they never reject a student automatically."""
+"""Distance, and signs that a location is not real."""
 
 import math
 
 from django.conf import settings
+from django.utils import timezone
 
 from ..models import AttendanceRecord
 
@@ -19,38 +19,55 @@ def haversine_distance(lat1, lon1, lat2, lon2):
     return 2 * EARTH_RADIUS_M * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+FAKE_LOCATION = 'fake_location'
+IMPOSSIBLE_TRAVEL = 'impossible_travel'
 LOW_ACCURACY = 'low_gps_accuracy'
 SHARED_DEVICE = 'shared_device'
-IMPOSSIBLE_TRAVEL = 'impossible_travel'
+COPIED_LOCATION = 'copied_location'
+
+# After these the student cannot simply try again; the lecturer has to decide.
+FINAL = {FAKE_LOCATION, IMPOSSIBLE_TRAVEL}
 
 
-def find_flags(record):
-    flags = []
-    if record.accuracy_m is None or record.accuracy_m > settings.FLAG_ACCURACY_M:
-        flags.append(LOW_ACCURACY)
-    if (
-        record.device_id
-        and AttendanceRecord.objects.filter(session_id=record.session_id, device_id=record.device_id)
-        .exclude(student_id=record.student_id)
-        .exists()
-    ):
-        flags.append(SHARED_DEVICE)
-    if _travelled_too_fast(record):
-        flags.append(IMPOSSIBLE_TRAVEL)
-    return flags
+def find_problem(record, latitude, longitude, accuracy, tampered):
+    """Why this location cannot be trusted, or None. The record still holds the
+    last trusted location, so jumping from home into class is noticed."""
+    if tampered or accuracy < 1:  # no real phone is accurate to under a metre
+        return FAKE_LOCATION
+    if accuracy > settings.MAX_ACCURACY_M:
+        return LOW_ACCURACY
+    if _travelled_too_fast(record, latitude, longitude, accuracy):
+        return IMPOSSIBLE_TRAVEL
+    return None
 
 
-def _travelled_too_fast(record):
+def _travelled_too_fast(record, latitude, longitude, accuracy):
     previous = (
-        AttendanceRecord.objects.filter(student_id=record.student_id, located_at__lt=record.located_at)
-        .exclude(pk=record.pk)
-        .order_by('-located_at')
-        .first()
+        AttendanceRecord.objects.filter(student_id=record.student_id, located_at__isnull=False)
+        .order_by('-located_at').first()
     )
     if previous is None:
         return False
-    metres = haversine_distance(previous.latitude, previous.longitude, record.latitude, record.longitude)
+    metres = haversine_distance(previous.latitude, previous.longitude, latitude, longitude)
+    metres -= accuracy + (previous.accuracy_m or 0)
     if metres < 1000:  # GPS noise, or walking between lecture halls
         return False
-    hours = (record.located_at - previous.located_at).total_seconds() / 3600
-    return metres / 1000 > settings.FLAG_TRAVEL_KMH * hours
+    hours = (timezone.now() - previous.located_at).total_seconds() / 3600
+    return metres / 1000 > settings.MAX_TRAVEL_KMH * hours
+
+
+def others_in_session(record):
+    return AttendanceRecord.objects.filter(session_id=record.session_id).exclude(student_id=record.student_id)
+
+
+def device_already_used(record):
+    return others_in_session(record).filter(
+        device_id=record.device_id, method=AttendanceRecord.Method.QR
+    ).exists()
+
+
+def is_copied(record):
+    """Two real phones do not report exactly the same position."""
+    return others_in_session(record).filter(
+        latitude=record.latitude, longitude=record.longitude, accuracy_m=record.accuracy_m
+    ).exists()

@@ -47,8 +47,23 @@ export function getCurrentPosition(options = {}) {
 }
 
 /**
- * A random id for this browser. It lets the server flag one phone checking in
- * several students, so it must survive logging out.
+ * True when something in the page, such as a location-changing extension, has
+ * replaced the browser's own GPS. Apps that fake GPS for the whole phone are
+ * invisible here; the server looks for those by how the location behaves.
+ */
+export function isLocationReplaced() {
+  if (import.meta.env.MODE === 'demo') return false; // the demo replaces it on purpose
+  const { geolocation } = navigator;
+  return Boolean(geolocation) && (
+    Object.hasOwn(navigator, 'geolocation')
+    || Object.hasOwn(geolocation, 'getCurrentPosition')
+    || !/\[native code\]/.test(Function.prototype.toString.call(geolocation.getCurrentPosition))
+  );
+}
+
+/**
+ * A random id for this browser. The server lets one phone check in one student
+ * per class, so it must survive logging out.
  */
 export function getDeviceId() {
   let id = localStorage.getItem(KEY);

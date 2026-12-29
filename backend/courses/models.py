@@ -14,6 +14,10 @@ class Course(models.Model):
     lecturer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='courses_taught')
     enrol_code = models.CharField(max_length=8, unique=True, default=new_enrol_code)
     students = models.ManyToManyField(settings.AUTH_USER_MODEL, through='Enrollment', related_name='courses_taken')
+    # Where this class usually holds, saved by the lecturer.
+    class_latitude = models.FloatField(null=True, blank=True)
+    class_longitude = models.FloatField(null=True, blank=True)
+    class_radius_m = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

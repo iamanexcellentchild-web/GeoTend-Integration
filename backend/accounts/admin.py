@@ -8,13 +8,13 @@ from .models import User
 
 @admin.register(User)
 class GeoTendUserAdmin(UserAdmin):
-    list_display = ['email', 'display_name', 'matric_or_staff_id', 'role', 'teacher_status', 'is_email_verified']
+    list_display = ['email', 'display_name', 'matric_or_staff_id', 'department', 'role', 'teacher_status', 'is_email_verified']
     list_filter = ['teacher_status', 'role', 'is_email_verified', 'is_staff', 'is_active']
     search_fields = ['email', 'first_name', 'last_name', 'matric_or_staff_id']
     ordering = ['email']
     actions = ['approve_teachers', 'reject_teachers']
     fieldsets = UserAdmin.fieldsets + (
-        ('GeoTend', {'fields': ('role', 'teacher_status', 'matric_or_staff_id', 'is_email_verified')}),
+        ('GeoTend', {'fields': ('role', 'teacher_status', 'matric_or_staff_id', 'department', 'is_email_verified')}),
     )
     add_fieldsets = (
         (None, {

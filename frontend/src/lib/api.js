@@ -25,6 +25,7 @@ export const removeStudent = (courseId, studentId) => remove(`/courses/${courseI
 export const listSessions = () => api('/attendance/sessions/');
 export const getSession = (id) => api(`/attendance/sessions/${id}/`);
 export const createSession = (data) => post('/attendance/sessions/', data);
+export const expandMapLink = (url) => post('/attendance/map-link/', { url });
 export const endSession = (id) => post(`/attendance/sessions/${id}/end/`);
 export const exportSession = (id, name) => download(`/attendance/sessions/${id}/export/`, name);
 export const markManually = (id, data) => post(`/attendance/sessions/${id}/mark/`, data);
