@@ -42,31 +42,71 @@ cd backend && python manage.py test
 cd frontend && npm test
 ```
 
-One backend test needs PostgreSQL and is skipped on SQLite. CI runs it on every
-push. To run it yourself, set `DATABASE_URL` to a PostgreSQL database.
+Three backend tests need PostgreSQL and are skipped on SQLite. GitHub runs them
+on every push to `main`. To run them yourself, set `DATABASE_URL` to a PostgreSQL database.
 
 If Vitest says it "failed to find the runner" on Windows, the terminal opened
 with a lowercase drive letter. Run `cd C:\path\to\frontend` with a capital `C`.
 
 ## Deploy on Render
 
-`render.yaml` describes one web service and one PostgreSQL database. Django
-serves the built frontend, so there is no separate frontend site.
+Render reads `render.yaml` from GitHub and sets everything up, so you never
+upload files. After the first time, each push to `main` goes live by itself if
+the tests on GitHub pass. It all fits in free plans.
 
-For a **new** service, choose New > Blueprint and select this repository.
+### First time
 
-For the **existing** service, before pushing this version:
+1. **Database.** Create a free project on [Neon](https://neon.com) in the
+   Frankfurt region. Turn connection pooling off and copy the connection string.
+2. **Email.** Create a free [Brevo](https://www.brevo.com) account, add your
+   address as a sender and confirm it. Then open SMTP settings and create an
+   SMTP key.
+3. **Render.** Push `main` to GitHub. In Render choose New > Blueprint and pick
+   this repository. The repository's owner may have to give Render access.
+4. Render asks for four values:
 
-1. Clear the root directory, since the build needs both folders.
-2. Copy the build and start commands from `render.yaml`.
-3. Set `DJANGO_SETTINGS_MODULE`, `PYTHON_VERSION`, `SECRET_KEY`,
-   and `DATABASE_URL`.
-4. Set `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`. For Gmail, use an app
-   password. Without these, codes only appear in the server log.
-5. After the first deploy, run `python manage.py createsuperuser` in the shell.
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | The Neon connection string |
+   | `EMAIL_HOST_USER` | The login on Brevo's SMTP page |
+   | `EMAIL_HOST_PASSWORD` | The SMTP key, not your Brevo password |
+   | `DEFAULT_FROM_EMAIL` | `GeoTend <the sender you confirmed>` |
 
-Check two things about your Render plan: whether it allows outgoing SMTP, which
-verification emails need, and whether it includes a shell.
+5. **Admin account.** Once the site is live, create the admin from your own
+   computer, because the free plan has no shell. In PowerShell:
 
-Files saved on the server's disk disappear on each deploy. Set the `S3_`
-variables to keep uploads in S3-compatible storage.
+   ```powershell
+   cd backend
+   .venv\Scripts\activate
+   $env:DATABASE_URL = "the Neon connection string"
+   python manage.py createsuperuser
+   Remove-Item Env:DATABASE_URL
+   ```
+
+   The last line matters: without it, later commands in that window would
+   change the live database.
+6. Open `/admin/` on the live site to approve lecturers. Then sign up with a
+   real university email to check that the code arrives.
+
+Do not reuse an old Render service made for the previous version. Its commands
+point to folders that no longer exist. Delete it once the new one works.
+
+### Limits of the free plans
+
+- **The site sleeps** after 15 minutes without visitors, and the next visit
+  takes about a minute. Open it shortly before class.
+- **Uploaded slides disappear** whenever the site sleeps or redeploys. The
+  attendance data is safe in Neon. To keep files, set the `S3_` variables from
+  `backend/.env.example` to any S3-compatible storage.
+- **Brevo sends up to 300 emails a day.** From a Gmail address, it changes the
+  sender to one ending in `@brevosend.com`, so tell students to check spam.
+
+A paid Render web service does not sleep and includes a shell.
+
+### If a deploy fails
+
+- **Nothing deploys after a push:** open the Actions tab on GitHub. A failed
+  test stops the deploy.
+- **"Set the ... environment variable":** add that value under Environment in
+  Render.
+- **No emails arrive:** search the Render logs for "Could not send".

@@ -2,9 +2,11 @@
 
 ## Product Summary
 
-GeoTend is a university attendance platform designed to replace manual sign-in and proxy attendance with a secure, location-verified, QR-authenticated system.
+GeoTend is a university attendance platform designed to replace manual sign-in and proxy attendance with a secure, location-checked system built around a class code.
 
-The product helps lecturers run class sessions more reliably and gives students a simple way to confirm attendance using their device, location, and the class QR code.
+The product helps lecturers run class sessions more reliably and gives students a simple way to confirm attendance using their own phone, its location and the class code.
+
+This document says what the product is for and what it must do. It matches what is built. For the details, see the [API](API.md), [security](SECURITY.md), [frontend](FRONTEND.md) and [setup](SETUP.md) pages.
 
 ---
 
@@ -14,9 +16,9 @@ Traditional attendance methods in universities are often slow, unreliable, and e
 
 GeoTend solves this by combining:
 - GPS-based location validation
-- QR-code-based attendance confirmation
+- a class code, shown as a QR code and as text, that changes every 30 minutes
 - secure login for students and lecturers
-- analytics and reporting for lecturers
+- attendance totals and reports for lecturers
 
 ---
 
@@ -36,9 +38,9 @@ To create a trusted university attendance system that makes participation more t
 - Give students a simple and clear way to join class and review attendance history
 
 ### Success Metrics
-- Attendance is verified using location and QR logic
+- Attendance is accepted only with the current class code and a location inside the class area
 - Lecturers can start sessions and view attendance records quickly
-- Students can join a class from a session code and complete attendance with minimal friction
+- Students can check in with one scan or one short code
 - Lecturers can export attendance records in CSV format
 - Students can view their attendance history clearly
 
@@ -47,54 +49,58 @@ To create a trusted university attendance system that makes participation more t
 ## 4. Users
 
 ### Lecturer / Teacher
-A lecturer creates sessions, defines the attendance zone, monitors participation, and shares course information.
+A lecturer creates courses, starts sessions, sets the class area, follows who has checked in, and shares announcements and files.
 
 ### Student
-A student scans or types the class code, confirms their presence through location validation, and is marked present.
+A student enrols in a course, scans or types the class code in each session, and is marked present if their location is inside the class area.
+
+### Admin
+An admin approves lecturer accounts and corrects account details in the admin site.
 
 ---
 
 ## 5. Core Features
 
 ### Teacher Features
-- Register and log in with institutional university details
-- Start a class session
-- Define the attendance location / geofence
-- Generate or share a session code
-- View active attendance status
-- View analytics for each session
-- Export attendance data as CSV
-- Post announcements
-- Share class tests and notices
-- Upload slides and PDF materials
+- Register with a university email, then wait for admin approval
+- Create courses and share an enrolment code
+- Start a session and set the class area by live location, a Google Maps link or address, or a pin on the map
+- Save the class location for each course, so it is set only once
+- Show the class code as a QR code and as text
+- See students check in live
+- Mark a student present by hand, or change a result, with a reason
+- See attendance totals for each session and export them as CSV
+- Post announcements, including tests and notices
+- Upload PDF and PowerPoint (.pptx) files
 
 ### Student Features
-- Register and log in with institutional university details
-- Join a class using a session code
-- Allow location access on their device
-- Confirm that they are within the approved class area
-- Scan or type the class code the lecturer shows
-- Be marked present once the code and location are accepted
-- View past attendance records
+- Register with a university email, name, matric number and department
+- Enrol in a course with its enrolment code
+- Scan or type the class code the lecturer shows, and share their location
+- Be marked present at once when both are accepted, or told why not
+- See announcements and download class files
+- View past attendance, including absences
+- Install the app and read pages they already opened without a connection
 
 ---
 
 ## 6. User Flow
 
 ### Teacher Flow
-1. Lecturer registers and logs in
-2. Lecturer starts a new session
-3. Lecturer defines the class area and session details
+1. Lecturer registers, confirms their email and is approved by an admin
+2. Lecturer creates a course and shares its enrolment code
+3. Lecturer starts a session and sets the class area, or uses the saved one
 4. Lecturer shows the class code as a QR code or as text
-5. Lecturer monitors attendance and views analytics
-6. Lecturer exports records or shares announcements/materials
+5. Lecturer watches students check in and corrects records if needed
+6. Lecturer ends the session, or it closes at the set time
+7. Lecturer views the totals and exports the CSV
 
 ### Student Flow
-1. Student registers and logs in
+1. Student registers, confirms their email and enrols in the course
 2. Student scans or types the class code
-3. Student allows GPS access
-4. System checks whether the student is inside the class location
-5. If the code and location are right, the student is marked present
+3. Student allows location access
+4. The server checks the code, the enrolment, the location and the phone
+5. If all are right, the student is marked present
 6. Student can review their attendance history later
 
 ---
@@ -102,16 +108,13 @@ A student scans or types the class code, confirms their presence through locatio
 ## 7. Front-End Requirements (React)
 
 ### Pages
-- Login page
-- Registration page
-- Teacher dashboard
+- Sign in, registration with email code, and password reset
+- Profile
+- Teacher and student dashboards
+- Course page, with announcements and files; lecturers also see the students
 - Teacher session creation page
-- Teacher live attendance page
-- Teacher analytics page
-- Teacher announcements/materials page
-- Student dashboard
-- Student join class page
-- Student attendance page
+- Teacher session page: the class code and live list while open, the report once closed
+- Student check-in page
 - Student history page
 
 ### Front-End Expectations
@@ -127,7 +130,7 @@ A student scans or types the class code, confirms their presence through locatio
 
 ### Authentication
 - Secure registration and login
-- Institutional email validation
+- University email addresses only, confirmed with an emailed code
 - Role-based access control for teachers and students
 - Admin approval before a teacher account can be used
 
@@ -135,78 +138,38 @@ A student scans or types the class code, confirms their presence through locatio
 - Validate student location on the server
 - Reject attendance if the student is outside the permitted geofence
 - Generate a class code, shown as a QR code and as text, that changes every 30 minutes
-- Prevent duplicate attendance marking
-- Record attendance status as present, rejected or absent
+- Mark each student once per session
+- Reject locations that look fake
+- Allow one student per phone in each session
+- Record attendance as present, rejected or absent
+- Keep an audit log of every attendance change a lecturer makes
 
 ### Communication Features
 - Allow lecturers to post announcements
-- Allow lecturers to upload slides and PDF files
+- Allow lecturers to upload PDF and PowerPoint files
 - Allow students to view shared materials
 
 ### Reporting
-- Generate analytics data for each session
+- Show attendance totals and the attendance rate for each session
 - Export attendance data as CSV
 
 ---
 
 ## 9. Database Design
 
-### Users
-- id
-- full_name
-- email
-- password_hash
-- role
-- institution_id
-- is_verified
-- created_at
+The main fields are listed here. The models in each backend app hold the rest.
 
-### Courses
-- id
-- course_code
-- course_title
-- teacher_id
-- created_at
-
-### Enrollments
-- id
-- course_id
-- student_id
-- enrolled_at
-
-### Sessions
-- id
-- course_id
-- teacher_id
-- join_code
-- room_name
-- geofence_latitude
-- geofence_longitude
-- radius_meters
-- start_time
-- end_time
-- expires_at
-- status
-
-### Attendance Records
-- id
-- session_id
-- student_id
-- status
-- method (class code or marked by the lecturer)
-- marked_at
-- decided_by
-- flags
-- latest location, accuracy and device id
-
-### Announcements and Materials
-- id
-- course_id
-- title
-- content
-- type
-- file_url
-- created_at
+| Table | Fields |
+|---|---|
+| Users | email, password hash, first and last name, role, teacher status, matric or staff number, department, email verified |
+| Email codes | user, purpose, code hash, attempts, sent at |
+| Courses | code, title, lecturer, enrolment code, saved class location and radius |
+| Enrollments | course, student, enrolled at |
+| Sessions | course, latitude, longitude, radius, class code, code changed at, start time, closing time, end time, status |
+| Attendance records | session, student, status, method (class code or marked by the lecturer), marked at, decided by, reasons for a refusal, last trusted location, accuracy, distance, device id |
+| Announcements | course, title, body, author, created at |
+| Materials | course, title, type, file, original name, size, uploaded by, created at |
+| Audit events | who, action, target, details, created at |
 
 ---
 
@@ -216,9 +179,9 @@ A student scans or types the class code, confirms their presence through locatio
 - Passwords must be securely hashed
 - GPS location must be validated on the server, not trusted from the client alone
 - Class codes should be unique, change every 30 minutes and stop working when the session ends
-- Prevent multiple attendance attempts for the same student in one session
-- Detect suspicious attempts such as fake location or VPN use where possible
-- Restrict teacher-only actions to lecturer accounts
+- Allow only one check-in per student and one student per phone in each session
+- Reject fake locations where they can be detected. VPN use is not detected, because it does not change a phone's GPS
+- Restrict teacher-only actions to approved lecturers, on their own courses
 
 ---
 
@@ -227,6 +190,8 @@ A student scans or types the class code, confirms their presence through locatio
 ### Front-End
 - React
 - React Router
+- Vite
+- Installable, with offline reading
 - Responsive UI components
 - Role-based views
 
@@ -237,11 +202,16 @@ A student scans or types the class code, confirms their presence through locatio
 - API endpoints for sessions, attendance, announcements, and materials
 
 ### Database
-- PostgreSQL
+- PostgreSQL in production, SQLite for local development
+
+### Hosting
+- Render, with Django serving the API and the built frontend
 
 ---
 
 ## 12. Development Phases
+
+All four phases are built.
 
 ### Phase 1
 - Authentication
@@ -250,11 +220,11 @@ A student scans or types the class code, confirms their presence through locatio
 
 ### Phase 2
 - GPS validation
-- QR attendance flow
-- Student join flow
+- Class code shown by the lecturer
+- Student check-in flow
 
 ### Phase 3
-- Analytics and CSV export
+- Attendance totals and CSV export
 - Announcements and materials
 
 ### Phase 4
@@ -266,4 +236,4 @@ A student scans or types the class code, confirms their presence through locatio
 
 GeoTend is a modern attendance solution built for universities that need a more trustworthy, efficient, and secure way to manage class participation.
 
-It combines the reliability of GPS verification with the simplicity of QR-based attendance, while also giving lecturers tools for communication and reporting.
+It combines a location check with a simple class code, while also giving lecturers tools for communication and reporting.
