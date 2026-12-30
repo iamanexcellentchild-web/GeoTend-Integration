@@ -42,8 +42,9 @@ cd backend && python manage.py test
 cd frontend && npm test
 ```
 
-Three backend tests need PostgreSQL and are skipped on SQLite. GitHub runs them
-on every push to `main`. To run them yourself, set `DATABASE_URL` to a PostgreSQL database.
+Run both before pushing to `main`, because every push goes live.
+
+Three backend tests need PostgreSQL and are skipped on SQLite. To run them, set `DATABASE_URL` to a PostgreSQL database.
 
 If Vitest says it "failed to find the runner" on Windows, the terminal opened
 with a lowercase drive letter. Run `cd C:\path\to\frontend` with a capital `C`.
@@ -51,8 +52,7 @@ with a lowercase drive letter. Run `cd C:\path\to\frontend` with a capital `C`.
 ## Deploy on Render
 
 Render reads `render.yaml` from GitHub and sets everything up, so you never
-upload files. After the first time, each push to `main` goes live by itself if
-the tests on GitHub pass. It all fits in free plans.
+upload files. After the first time, each push to `main` goes live by itself. It all fits in free plans.
 
 ### First time
 
@@ -105,8 +105,8 @@ A paid Render web service does not sleep and includes a shell.
 
 ### If a deploy fails
 
-- **Nothing deploys after a push:** open the Actions tab on GitHub. A failed
-  test stops the deploy.
+- **A push does not go live:** open the service's Events page in Render and read
+  the build log. The last working version stays up meanwhile.
 - **"Set the ... environment variable":** add that value under Environment in
   Render.
 - **No emails arrive:** search the Render logs for "Could not send".
