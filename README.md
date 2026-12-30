@@ -20,8 +20,9 @@ adds a course and shares its enrolment code, and students enrol with it.
    with a reason.
 5. When the session ends, everyone who did not check in is marked absent.
 
-Lecturers also get attendance totals, CSV export, announcements and file
-sharing. Students can see their own attendance history.
+Lecturers also get a report for the whole course that shows who is below the
+attendance the school requires, CSV exports, announcements and file sharing.
+Students can see their own attendance history.
 
 ## Run it locally
 

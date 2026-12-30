@@ -113,3 +113,64 @@ def student_history(student):
             'marked_at': record.marked_at if record else None,
         })
     return history
+
+
+def course_report(course, start=None, end=None):
+    """Each enrolled student's attendance over a course's finished classes.
+
+    A session where nobody was present was a mistake or a test, not a class.
+    Students are not blamed for classes held before they enrolled.
+    """
+    sessions = Session.objects.filter(
+        course=course, pk__in=AttendanceRecord.objects.filter(status=Status.PRESENT).values('session_id'))
+    if start:
+        sessions = sessions.filter(start_time__date__gte=start)
+    if end:
+        sessions = sessions.filter(start_time__date__lte=end)
+    sessions = [session for session in sessions.order_by('start_time') if session.closed_at]
+    statuses = {
+        (student_id, session_id): status
+        for student_id, session_id, status in AttendanceRecord.objects.filter(
+            session__in=sessions).values_list('student_id', 'session_id', 'status')
+    }
+
+    rows = []
+    for enrollment in Enrollment.objects.filter(course=course).select_related('student'):
+        student = enrollment.student
+        results = []  # one for each session; None means it was before they enrolled
+        for session in sessions:
+            status = statuses.get((student.pk, session.pk))
+            if status is None and session.closed_at < enrollment.enrolled_at:
+                results.append(None)
+            else:
+                results.append('absent' if status in {None, Status.PENDING} else str(status))
+        held = len(results) - results.count(None)
+        attended = results.count(Status.PRESENT)
+        rows.append({
+            'student_id': student.pk,
+            'name': student.display_name,
+            'matric_or_staff_id': student.matric_or_staff_id or '',
+            'department': student.department,
+            'attended': attended,
+            'held': held,
+            'percentage': round(attended / held * 100, 1) if held else None,
+            'results': results,
+        })
+    return {'sessions': sessions, 'students': sorted(rows, key=lambda row: row['name'].lower())}
+
+
+def course_report_csv(report, required):
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        'Name', 'Matric number', 'Department', 'Attended', 'Classes held', 'Percentage', f'Reached {required}%',
+        *(timezone.localtime(session.start_time).strftime('%Y-%m-%d %H:%M') for session in report['sessions']),
+    ])
+    for row in report['students']:
+        reached = 'Yes' if row['attended'] * 100 >= required * row['held'] else 'No'
+        writer.writerow([safe_cell(value) for value in (
+            row['name'], row['matric_or_staff_id'], row['department'], row['attended'], row['held'],
+            row['percentage'], reached if row['held'] else '',
+            *(result or 'not enrolled' for result in row['results']),
+        )])
+    return output.getvalue()

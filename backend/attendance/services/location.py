@@ -40,6 +40,12 @@ def find_problem(record, latitude, longitude, accuracy, tampered):
     return None
 
 
+def is_inside(distance, radius, accuracy):
+    """Phones say how far off their location may be, and indoors that is often
+    more than the size of the room. Give students that much, up to a limit."""
+    return distance - min(accuracy, settings.GPS_ALLOWANCE_M) <= radius
+
+
 def _travelled_too_fast(record, latitude, longitude, accuracy):
     previous = (
         AttendanceRecord.objects.filter(student_id=record.student_id, located_at__isnull=False)

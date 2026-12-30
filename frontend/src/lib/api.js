@@ -30,6 +30,9 @@ export const endSession = (id) => post(`/attendance/sessions/${id}/end/`);
 export const exportSession = (id, name) => download(`/attendance/sessions/${id}/export/`, name);
 export const markManually = (id, data) => post(`/attendance/sessions/${id}/mark/`, data);
 export const reviewRecord = (recordId, data) => post(`/attendance/records/${recordId}/review/`, data);
+const reportQuery = (options) => new URLSearchParams(Object.entries(options).filter(([, value]) => value !== ''));
+export const getCourseReport = (courseId, options) => api(`/attendance/courses/${courseId}/report/?${reportQuery(options)}`);
+export const exportCourseReport = (courseId, options, name) => download(`/attendance/courses/${courseId}/report/export/?${reportQuery(options)}`, name);
 export const joinSession = (data) => post('/attendance/sessions/join/', data);
 export const getHistory = () => api('/attendance/history/');
 

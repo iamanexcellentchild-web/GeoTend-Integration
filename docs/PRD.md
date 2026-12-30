@@ -70,6 +70,7 @@ An admin approves lecturer accounts and corrects account details in the admin si
 - See students check in live
 - Mark a student present by hand, or change a result, with a reason
 - See attendance totals for each session and export them as CSV
+- See each student's attendance over a whole course or semester, who is below the required percentage, and export it as CSV
 - Post announcements, including tests and notices
 - Upload PDF and PowerPoint (.pptx) files
 
@@ -114,6 +115,7 @@ An admin approves lecturer accounts and corrects account details in the admin si
 - Course page, with announcements and files; lecturers also see the students
 - Teacher session creation page
 - Teacher session page: the class code and live list while open, the report once closed
+- Teacher course attendance report
 - Student check-in page
 - Student history page
 
@@ -136,7 +138,7 @@ An admin approves lecturer accounts and corrects account details in the admin si
 
 ### Attendance Logic
 - Validate student location on the server
-- Reject attendance if the student is outside the permitted geofence
+- Reject attendance if the student is outside the permitted geofence, allowing for the phone's own GPS error up to 50 m
 - Generate a class code, shown as a QR code and as text, that changes every 30 minutes
 - Mark each student once per session
 - Reject locations that look fake
@@ -151,6 +153,7 @@ An admin approves lecturer accounts and corrects account details in the admin si
 
 ### Reporting
 - Show attendance totals and the attendance rate for each session
+- Show each student's attendance percentage for a course, between any two dates
 - Export attendance data as CSV
 
 ---

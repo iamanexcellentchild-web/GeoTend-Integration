@@ -16,6 +16,7 @@ const StudentDashboard = lazy(() => import('../features/courses/StudentDashboard
 const TeacherDashboard = lazy(() => import('../features/courses/TeacherDashboard'));
 const SessionCreate = lazy(() => import('../features/attendance/SessionCreate'));
 const SessionPage = lazy(() => import('../features/attendance/SessionPage'));
+const CourseReport = lazy(() => import('../features/attendance/CourseReport'));
 const StudentJoin = lazy(() => import('../features/attendance/StudentJoin'));
 const StudentHistory = lazy(() => import('../features/attendance/StudentHistory'));
 
@@ -54,6 +55,7 @@ export default function App() {
               <Route path="/teacher" element={<Only role="teacher" />}>
                 <Route path="dashboard" element={<TeacherDashboard />} />
                 <Route path="course/:id" element={<CoursePage />} />
+                <Route path="course/:id/report" element={<CourseReport />} />
                 <Route path="session/new" element={<SessionCreate />} />
                 <Route path="session/:id" element={<SessionPage />} />
               </Route>
@@ -61,7 +63,7 @@ export default function App() {
                 <Route path="dashboard" element={<StudentDashboard />} />
                 <Route path="course/:id" element={<CoursePage />} />
                 <Route path="join" element={<StudentJoin />} />
-                  <Route path="history" element={<StudentHistory />} />
+                <Route path="history" element={<StudentHistory />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

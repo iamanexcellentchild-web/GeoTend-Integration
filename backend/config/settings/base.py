@@ -184,6 +184,7 @@ SESSION_MIN_RADIUS_M = 20
 SESSION_MAX_RADIUS_M = 300
 SESSION_MAX_MINUTES = 240
 MAX_ACCURACY_M = 100
+GPS_ALLOWANCE_M = 50  # the most a weak GPS reading can count in a student's favour
 MAX_TRAVEL_KMH = 150
 
 # Real SMTP when credentials are present, otherwise print mail to the terminal.

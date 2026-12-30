@@ -45,10 +45,15 @@ or check in.
 | POST `/sessions/<id>/end/` | Lecturer | Close the session |
 | GET `/sessions/<id>/` | Lecturer | `session`, `summary` totals and `students` |
 | GET `/sessions/<id>/export/` | Lecturer | CSV file |
+| GET `/courses/<id>/report/` | Lecturer | Each student's `attended`, `held` and `percentage`. Optional `start` and `end` dates |
+| GET `/courses/<id>/report/export/` | Lecturer | The same as CSV, with one column per class. `required` is the percentage needed, 75 by default |
 | GET `/history/` | Student | Own attendance, including absences |
 
 A student's status is `pending` until they check in, then `present` or
 `rejected`. `pending` becomes `absent` when the session closes.
+
+The course report leaves out open sessions, sessions where nobody was present, and
+classes held before a student enrolled.
 
 The class code changes every 30 minutes, at `code_changes_at`. The QR code is a
 link to `/student/join?code=<code>`.

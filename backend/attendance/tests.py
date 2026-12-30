@@ -115,6 +115,13 @@ class CheckInTests(AttendanceTestCase):
         self.assertEqual(self.join(place={**CLASSROOM, 'latitude': CLASSROOM['latitude'] + .002}).status_code, 403)
         self.assertEqual(self.join().status_code, 200)
 
+    def test_weak_gps_counts_in_the_students_favour_up_to_a_limit(self):
+        about_80_m_away = {**CLASSROOM, 'latitude': CLASSROOM['latitude'] + .00072}
+        about_120_m_away = {**CLASSROOM, 'latitude': CLASSROOM['latitude'] + .00108}
+        self.assertEqual(self.join(place=about_80_m_away, accuracy=10).status_code, 403)
+        self.assertEqual(self.join(place=about_120_m_away, accuracy=100).status_code, 403)
+        self.assertEqual(self.join(place=about_80_m_away, accuracy=40).status_code, 200)
+
     def test_incomplete_profile_cannot_join(self):
         type(self.student).objects.filter(pk=self.student.pk).update(department='')
         self.student.refresh_from_db()
@@ -329,6 +336,80 @@ class ReportTests(AttendanceTestCase):
         for value in ('=1', '+1', '-1', '@a', ' =1', '\t=1'):
             self.assertTrue(safe_cell(value).startswith("'"))
         self.assertEqual((safe_cell('Ada'), safe_cell(None)), ('Ada', ''))
+
+
+class CourseReportTests(AttendanceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.session.delete()
+        now = timezone.now()
+        Enrollment.objects.filter(student=self.student).update(enrolled_at=now - timedelta(days=100))
+        Enrollment.objects.filter(student=self.classmate).update(enrolled_at=now - timedelta(days=15))
+        # Four classes; the student misses the last, the classmate enrolled for the last two.
+        self.first = self.held(40, self.student)
+        self.held(30, self.student)
+        self.held(10, self.student, self.classmate)
+        self.held(5, self.classmate)
+        self.report = f'/api/attendance/courses/{self.course.pk}/report/'
+
+    def held(self, days_ago, *present):
+        start = timezone.now() - timedelta(days=days_ago)
+        session = Session.objects.create(
+            course=self.course, code=f'D{days_ago}', status='ended', expires_at=start, end_time=start, **CLASSROOM)
+        Session.objects.filter(pk=session.pk).update(start_time=start)
+        for student in present:
+            AttendanceRecord.objects.create(session=session, student=student, status='present', method='qr')
+        return session
+
+    def rows(self, **query):
+        data = self.client_for(self.teacher).get(self.report, query).json()
+        return data['classes'], {row['name']: (row['attended'], row['held'], row['percentage']) for row in data['students']}
+
+    def test_totals_start_when_the_student_enrolled(self):
+        self.assertEqual(self.rows(), (4, {'Student Test': (3, 4, 75.0), 'Classmate Test': (2, 2, 100.0)}))
+
+    def test_open_and_empty_sessions_are_not_counted(self):
+        self.held(3)
+        Session.objects.create(
+            course=self.course, code='OPEN22', expires_at=timezone.now() + timedelta(hours=1), **CLASSROOM)
+        self.assertEqual(self.rows()[0], 4)
+        AttendanceRecord.objects.create(session=Session.objects.get(code='OPEN22'), student=self.student, status='present')
+        self.assertEqual(self.rows()[0], 4)
+
+    def test_rejected_is_not_attended(self):
+        AttendanceRecord.objects.filter(session=self.first, student=self.student).update(status='rejected')
+        AttendanceRecord.objects.create(session=self.first, student=self.outsider, status='present')
+        self.assertEqual(self.rows()[1]['Student Test'], (2, 4, 50.0))
+
+    def test_dates_limit_the_classes(self):
+        start = timezone.localdate() - timedelta(days=12)
+        self.assertEqual(self.rows(start=start)[1]['Student Test'], (1, 2, 50.0))
+        self.assertEqual(self.rows(end=start)[1], {'Student Test': (2, 2, 100.0), 'Classmate Test': (0, 0, None)})
+        self.assertEqual(self.client_for(self.teacher).get(self.report, {'start': 'soon'}).status_code, 400)
+
+    def test_csv(self):
+        response = self.client_for(self.teacher).get(f'{self.report}export/', {'required': 80})
+        rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'))))
+        self.assertEqual(rows[0][:7], ['Name', 'Matric number', 'Department', 'Attended', 'Classes held', 'Percentage', 'Reached 80%'])
+        self.assertEqual(rows[1][3:], ['2', '2', '100.0', 'Yes', 'not enrolled', 'not enrolled', 'present', 'present'])
+        self.assertEqual(rows[2][3:], ['3', '4', '75.0', 'No', 'present', 'present', 'present', 'absent'])
+        self.assertTrue(AuditEvent.objects.filter(action='course_report_exported').exists())
+
+    def test_only_the_lecturer_can_open_it(self):
+        for page in (self.report, f'{self.report}export/'):
+            self.assertEqual(self.client_for(self.other_teacher).get(page).status_code, 404)
+            self.assertEqual(self.client_for(self.student).get(page).status_code, 403)
+            self.assertEqual(self.client_for().get(page).status_code, 401)
+
+    def test_more_classes_need_no_extra_queries(self):
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.client_for(self.teacher).get(self.report)
+            return len(queries)
+        before = count()
+        for days in range(20, 26):
+            self.held(days, self.student)
+        self.assertEqual(count(), before)
 
 
 class SimultaneousTests(Fixtures, TransactionTestCase):

@@ -126,7 +126,7 @@ def _try_to_mark(record, latitude, longitude, accuracy, distance, device_id, tam
         record.latitude, record.longitude = latitude, longitude
         record.accuracy_m, record.distance_m = accuracy, distance
         record.located_at = timezone.now()
-        if distance > record.session.radius_m:
+        if not location.is_inside(distance, record.session.radius_m, accuracy):
             _refuse(record, [])
             return f'You are about {round(distance)} m away, outside the class area. Move closer and try again.'
         if location.device_already_used(record):

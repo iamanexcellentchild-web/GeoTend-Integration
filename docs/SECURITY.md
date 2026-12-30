@@ -23,6 +23,7 @@ because the server cannot see that.
 | One phone for several students | The second student is rejected; the database allows one check-in per phone in each session | `attendance/services/location.py` |
 | Fake GPS | Rejected when the browser's GPS was replaced, the location claims to be exact to under 1 m, or getting there would have needed over 150 km/h. The student cannot retry; the lecturer decides | `attendance/services/location.py` |
 | Vague locations | Anything less exact than 100 m is refused, and the student can try again | `attendance/services/location.py` |
+| Rejecting students in the room because of weak GPS | The phone's own margin of error counts in the student's favour, up to 50 m, so someone just outside can sometimes get in | `attendance/services/location.py` |
 | Map links reaching other servers | Only Google's own link addresses are ever contacted | `attendance/services/maps.py` |
 | Quietly changing attendance or access | Changing attendance needs a reason. That, lecturer approvals and role changes go in the audit log | `core/audit.py` |
 | Dangerous uploads | Real PDF or PPTX only, 20 MB, random names, always downloaded | `communications/validators.py` |

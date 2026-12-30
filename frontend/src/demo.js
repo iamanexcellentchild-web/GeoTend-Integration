@@ -40,6 +40,14 @@ function sessionPage(id) {
   };
 }
 
+const report = {
+  course_code: 'CPE 102', classes: 12,
+  students: students.map((row, index) => {
+    const [attended, held] = [[12, 12], [9, 12], [7, 12], [10, 12], [4, 5], [8, 12]][index];
+    return { ...row, attended, held, percentage: Math.round((attended / held) * 1000) / 10 };
+  }),
+};
+
 const announcements = [
   { id: 1, course_id: 1, course_code: 'CPE 102', title: 'Test on Friday', body: 'Bring your ID card. It covers weeks 1 to 4.', author_name: 'Bola Adeyemi', created_at: ago(90) },
   { id: 2, course_id: 2, course_code: 'MTH 201', title: 'Class moved to LT 2', body: '', author_name: 'Bola Adeyemi', created_at: ago(2000) },
@@ -64,6 +72,7 @@ function answer(path, method, query) {
   if (path === '/attendance/sessions/') return method === 'GET' ? sessions.filter((item) => role === 'teacher' || item.is_open) : sessions[0];
   if (path === '/attendance/sessions/join/') return { session: sessions[0], status: 'present' };
   if (path === '/attendance/history/') return history;
+  if (/^\/attendance\/courses\/\d+\/report\/$/.test(path)) return report;
   const page = path.match(/^\/attendance\/sessions\/(\d+)\/$/);
   if (page) return sessionPage(Number(page[1]));
   const ofCourse = (item) => !query.get('course') || item.course_id === Number(query.get('course'));

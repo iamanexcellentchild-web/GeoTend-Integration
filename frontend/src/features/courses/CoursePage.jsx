@@ -1,4 +1,4 @@
-import { CirclePlus, UserMinus, Users } from 'lucide-react';
+import { CirclePlus, ClipboardList, UserMinus, Users } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
 import { useConfirm } from '../../components/Confirm';
@@ -29,6 +29,9 @@ export default function CoursePage() {
         {isTeacher && (
           <>
             <CodeBox label="Enrolment code" code={course.enrol_code} />
+            <Link className="btn secondary" to={`/teacher/course/${courseId}/report`}>
+              <ClipboardList size={18} aria-hidden="true" />Attendance report
+            </Link>
             <Link className="btn primary" to={`/teacher/session/new?course=${courseId}`}>
               <CirclePlus size={18} aria-hidden="true" />Start session
             </Link>

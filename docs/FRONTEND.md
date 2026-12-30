@@ -52,6 +52,7 @@ Run these in the `frontend` folder:
 | Course page | `src/features/courses/CoursePage.jsx` |
 | Starting a session and the map | `SessionCreate.jsx` and `ClassMap.jsx` in `src/features/attendance` |
 | Class code and live student list | `SessionPage.jsx`, `ClassCode.jsx` and `Roster.jsx` in the same folder |
+| Attendance report for a course | `CourseReport.jsx` in the same folder |
 | Student check-in and history | `StudentJoin.jsx` and `StudentHistory.jsx` in the same folder |
 | Announcements and files | `src/features/communications` |
 | Colours, spacing and cards | `src/index.css` |

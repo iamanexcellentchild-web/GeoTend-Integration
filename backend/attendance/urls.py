@@ -11,5 +11,7 @@ urlpatterns = [
     path('sessions/<int:session_id>/mark/', views.ManualMarkView.as_view()),
     path('sessions/<int:session_id>/export/', views.SessionExportView.as_view()),
     path('records/<int:record_id>/review/', views.RecordReviewView.as_view()),
+    path('courses/<int:course_id>/report/', views.CourseReportView.as_view()),
+    path('courses/<int:course_id>/report/export/', views.CourseReportExportView.as_view()),
     path('history/', views.AttendanceHistoryView.as_view()),
 ]

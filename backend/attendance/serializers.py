@@ -47,6 +47,12 @@ class MapLinkSerializer(serializers.Serializer):
     url = serializers.URLField(max_length=500)
 
 
+class CourseReportSerializer(serializers.Serializer):
+    start = serializers.DateField(required=False)
+    end = serializers.DateField(required=False)
+    required = serializers.IntegerField(min_value=0, max_value=100, default=75)
+
+
 class ReasonSerializer(serializers.Serializer):
     reason = serializers.CharField(min_length=3, max_length=300)
 

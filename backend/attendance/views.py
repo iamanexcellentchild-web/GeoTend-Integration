@@ -13,6 +13,7 @@ from courses.access import owned_course, visible_courses
 
 from .models import AttendanceRecord, Session
 from .serializers import (
+    CourseReportSerializer,
     CreateSessionSerializer,
     JoinSessionSerializer,
     ManualMarkSerializer,
@@ -22,6 +23,14 @@ from .serializers import (
     TeacherSessionSerializer,
 )
 from .services import checkin, maps, reports
+
+
+def csv_response(text, name):
+    # The byte order mark makes Excel read accented names correctly.
+    response = HttpResponse('\ufeff' + text, content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{slugify(name)}.csv"'
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 class CheckInMixin:
@@ -102,12 +111,37 @@ class SessionExportView(TeacherSessionView):
     def get(self, request, session_id):
         session = self.get_session(session_id)
         audit.record(request.user, 'attendance_exported', session)
-        # The byte order mark makes Excel read accented names correctly.
-        response = HttpResponse('\ufeff' + reports.as_csv(session), content_type='text/csv; charset=utf-8')
-        name = f'{slugify(session.course.code)}-{session.start_time:%Y-%m-%d}'
-        response['Content-Disposition'] = f'attachment; filename="{name}.csv"'
-        response['Cache-Control'] = 'no-store'
-        return response
+        return csv_response(reports.as_csv(session), f'{session.course.code}-{session.start_time:%Y-%m-%d}')
+
+
+class CourseReportView(APIView):
+    """Attendance over all of a course's classes, or those between two dates."""
+
+    permission_classes = [IsApprovedTeacher]
+
+    def get(self, request, course_id):
+        course, report, _ = self.build(request, course_id)
+        return Response({
+            'course_code': course.code,
+            'classes': len(report['sessions']),
+            'students': [
+                {key: value for key, value in row.items() if key != 'results'} for row in report['students']
+            ],
+        })
+
+    def build(self, request, course_id):
+        course = owned_course(request.user, course_id)
+        query = CourseReportSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        required = query.validated_data.pop('required')
+        return course, reports.course_report(course, **query.validated_data), required
+
+
+class CourseReportExportView(CourseReportView):
+    def get(self, request, course_id):
+        course, report, required = self.build(request, course_id)
+        audit.record(request.user, 'course_report_exported', course)
+        return csv_response(reports.course_report_csv(report, required), f'{course.code}-attendance')
 
 
 def marked_response(record):
