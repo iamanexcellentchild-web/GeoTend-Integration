@@ -14,6 +14,8 @@ from core.testing import CLASSROOM, FAR_AWAY, Fixtures, location
 from courses.models import Course, Enrollment
 
 from .models import AttendanceRecord, Session
+from .services.checkin import start_session
+from .services.location import forget_old_locations
 from .services.reports import safe_cell
 
 SESSIONS = '/api/attendance/sessions/'
@@ -275,6 +277,37 @@ class CheatingTests(AttendanceTestCase):
         url = f'/api/attendance/records/{self.record().pk}/review/'
         data = {'decision': 'present', 'reason': 'Borrowed a phone, seen in class'}
         self.assertEqual(self.client_for(self.teacher).post(url, data).json()['status'], 'present')
+
+
+class OldLocationTests(AttendanceTestCase):
+    def age(self, days):
+        AttendanceRecord.objects.update(created_at=timezone.now() - timedelta(days=days))
+
+    def test_location_is_erased_but_the_result_stays(self):
+        self.join()
+        self.join(self.classmate, tampered=True)  # refused, so only the phone's id was kept
+        before = self.record()
+        self.age(29)
+        self.assertEqual(forget_old_locations(), 0)
+        self.age(31)
+        self.assertEqual(forget_old_locations(), 2)
+        self.assertEqual(forget_old_locations(), 0)
+        after = self.record()
+        self.assertEqual((after.latitude, after.longitude, after.accuracy_m, after.located_at, after.device_id),
+                         (None, None, None, None, ''))
+        self.assertEqual((after.status, after.method, after.marked_at, after.distance_m),
+                         ('present', 'qr', before.marked_at, before.distance_m))
+        self.assertEqual(self.record(self.classmate).status, 'rejected')
+
+    def test_students_can_check_in_after_their_old_location_is_erased(self):
+        self.join()
+        self.age(31)
+        forget_old_locations()
+        self.close_session()
+        course = Course.objects.create(code='NEXT1', lecturer=self.teacher)
+        Enrollment.objects.create(course=course, student=self.student)
+        self.session = start_session(course, radius_m=50, duration_minutes=60, **CLASSROOM)
+        self.assertEqual(self.join().status_code, 200)
 
 
 class DecisionTests(AttendanceTestCase):

@@ -70,6 +70,10 @@ main { grid-template-columns: minmax(0, 1fr); }
 .columns { display: grid; gap: 20px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .narrow { width: min(100%, 460px); margin-inline: auto; display: grid; gap: 16px; align-content: start; }
 
+.wide-text { width: min(100%, 680px); }
+.points { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 20px; }
+.text-link { font-weight: 600; text-decoration: underline; color: var(--blue); }
+
 .card {
   min-width: 0; padding: 20px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);

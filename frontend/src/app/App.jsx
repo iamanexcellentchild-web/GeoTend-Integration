@@ -10,6 +10,7 @@ import RequireAuth, { homeFor } from './RequireAuth';
 
 // Each page is its own download, so the first screen stays small.
 const ResetPassword = lazy(() => import('../features/auth/ResetPassword'));
+const PrivacyPage = lazy(() => import('../features/privacy/PrivacyPage'));
 const ProfileEdit = lazy(() => import('../features/profile/ProfileEdit'));
 const CoursePage = lazy(() => import('../features/courses/CoursePage'));
 const StudentDashboard = lazy(() => import('../features/courses/StudentDashboard'));
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="/login" element={<AuthPage key="login" type="login" />} />
               <Route path="/register" element={<AuthPage key="register" type="register" />} />
               <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route element={<Only />}>
                 <Route path="/profile/edit" element={<ProfileEdit />} />
               </Route>

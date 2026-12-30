@@ -116,6 +116,7 @@ An admin approves lecturer accounts and corrects account details in the admin si
 - Teacher session creation page
 - Teacher session page: the class code and live list while open, the report once closed
 - Teacher course attendance report
+- Privacy page, open to everyone
 - Student check-in page
 - Student history page
 
@@ -184,6 +185,7 @@ The main fields are listed here. The models in each backend app hold the rest.
 - Class codes should be unique, change every 30 minutes and stop working when the session ends
 - Allow only one check-in per student and one student per phone in each session
 - Reject fake locations where they can be detected. VPN use is not detected, because it does not change a phone's GPS
+- Erase students' exact locations and phone ids after 30 days, and tell students what is stored
 - Restrict teacher-only actions to approved lecturers, on their own courses
 
 ---

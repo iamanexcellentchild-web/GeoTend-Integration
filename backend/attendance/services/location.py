@@ -1,8 +1,10 @@
 """Distance, and signs that a location is not real."""
 
 import math
+from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from ..models import AttendanceRecord
@@ -69,3 +71,12 @@ def device_already_used(record):
     return others_in_session(record).filter(
         device_id=record.device_id, method=AttendanceRecord.Method.QR
     ).exists()
+
+
+def forget_old_locations():
+    """Erase where students were, and their phones' ids, once a class is long
+    over. The result, the time and the distance from the class stay."""
+    cutoff = timezone.now() - timedelta(days=settings.LOCATION_KEEP_DAYS)
+    return AttendanceRecord.objects.filter(
+        Q(located_at__isnull=False) | ~Q(device_id=''), created_at__lt=cutoff,
+    ).update(latitude=None, longitude=None, accuracy_m=None, located_at=None, device_id='')

@@ -180,6 +180,7 @@ EMAIL_CODE_RESEND_WAIT = timedelta(seconds=60)
 
 # Attendance
 SESSION_CODE_MINUTES = 30
+LOCATION_KEEP_DAYS = 30  # the privacy page tells students this number
 SESSION_MIN_RADIUS_M = 20
 SESSION_MAX_RADIUS_M = 300
 SESSION_MAX_MINUTES = 240

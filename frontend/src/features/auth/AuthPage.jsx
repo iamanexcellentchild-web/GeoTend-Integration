@@ -72,6 +72,7 @@ export default function AuthPage({ type }) {
         )}
         <Field label="University email" type="email" autoComplete="email" placeholder="you@live.unilag.edu.ng" {...field('email')} />
         <PasswordField isNew={isRegister} {...field('password')} />
+        {isRegister && <small>We keep these details and use your location when you check in. <Link className="text-link" to="/privacy">See how we protect them</Link></small>}
         <ErrorText>{submit.error}</ErrorText>
         <Button type="submit" busy={submit.busy}>{isRegister ? 'Create account' : 'Sign in'}</Button>
       </form>

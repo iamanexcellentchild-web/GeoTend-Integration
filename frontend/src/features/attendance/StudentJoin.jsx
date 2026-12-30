@@ -58,6 +58,7 @@ export default function StudentJoin() {
           />
           <ErrorText>{join.error}</ErrorText>
           <Button type="submit" icon={MapPin} busy={join.busy}>{join.busy ? 'Checking your location…' : 'Check in'}</Button>
+          <small>We use your location to check that you are in class, and erase it after 30 days. <Link className="text-link" to="/privacy">Your privacy</Link></small>
         </form>
       </section>
     </div>

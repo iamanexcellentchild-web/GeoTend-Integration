@@ -55,6 +55,15 @@ last trusted location with its accuracy and distance from the class, and the
 phone's random id. Lecturers see the result and the distance, not the
 coordinates.
 
+After 30 days (`LOCATION_KEEP_DAYS`) the coordinates, their accuracy and the
+phone's id are erased. The result, the time and the distance stay. The health
+check, which Render calls all the time, does this once a day while the site is
+running. On a host that never calls `/api/health/`, call it once a day yourself.
+
+The app tells people this at `/privacy`. If you change what is stored, for how
+long, or which companies are used, change
+`frontend/src/features/privacy/PrivacyPage.jsx` too.
+
 ## Still to do from the old version
 
 The old secret key and a database with 13 accounts are in the git history.

@@ -1,5 +1,5 @@
 import {
-  Bell, CirclePlus, CloudOff, History, House, LogOut, QrCode, UserRound,
+  Bell, CirclePlus, CloudOff, History, House, LogOut, QrCode, ShieldCheck, UserRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
@@ -99,6 +99,7 @@ function AccountMenu({ user }) {
     <Menu label="Account" trigger={<span className="avatar">{(user.display_name[0] ?? '?').toUpperCase()}</span>}>
       <p className="menu-title">{user.display_name}<small>{user.email}</small></p>
       <Link to="/profile/edit"><UserRound size={18} aria-hidden="true" />Edit profile</Link>
+      <Link to="/privacy"><ShieldCheck size={18} aria-hidden="true" />Your privacy</Link>
       <button type="button" className="danger-text" onClick={logOut}><LogOut size={18} aria-hidden="true" />Log out</button>
     </Menu>
   );
